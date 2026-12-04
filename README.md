@@ -244,11 +244,19 @@ scrollToIndex(34567, { align: 'end' });
 | `center` | In the middle of the viewport        |
 | `end`    | At the bottom of the viewport        |
 
-If the row is far away and its neighbors were never measured, the hook first jumps to the estimated position, measures the rows around the target, and corrects the position. A manual scroll during that correction cancels it and hands control back to the user.
+If the row is far away and its neighbors were never measured, the hook first jumps to the estimated position, measures the rows around the target, and corrects the position. A manual scroll during that correction cancels it and hands control back to the user. An index outside `[0, count)` is a silent no-op (no error, no clamping) — clamp it yourself if you need clamping semantics.
 
 ## estimateSize
 
 `estimateSize` is only a starting guess until real measurements arrive. The closer it is to reality, the less rows visually shift on fast scroll through unmeasured regions: underestimated rows overlap until measured, overestimated ones leave temporary gaps. Pass a value near your average row height.
+
+## Dynamic data (growing counts, filtering, reordering)
+
+`count` may change at any time — appending rows, streaming, filtering — the hook handles it:
+
+-   **Measured heights survive count changes.** When `count` grows or shrinks, real measurements are kept and re-applied by index; `estimateSize` is called only for indices that did not exist before. Appending rows at the end is therefore seamless.
+-   **Measurements are bound to the index, not to the item.** If you filter or reorder the underlying data, index `i` now holds a different item and inherits the previous item's measured height for one or two frames, until `ResizeObserver` re-measures it. This self-corrects with no overlapping rows in the settled state, but expect a brief visual shift right after a filter or sort change.
+-   **Row keys.** The examples use `key={item.index}`, which is right for static data. If your data mutates (filtering, sorting, prepending), prefer a stable key from the item itself (`item.id`) — React then reuses the row's DOM node instead of remounting it on every change.
 
 ## SSR
 

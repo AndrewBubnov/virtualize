@@ -66,9 +66,16 @@ const { virtualItems, scrollHeight, scrollRef, getMeasureRef, scrollToIndex } = 
 2. **Position rows with `transform: translateY(item.start)`,** inside a `position: relative` spacer of `height: scrollHeight`. Do not use `top` with `absolute` + margins.
 3. **Call `getMeasureRef(index)` per row index** (it returns a stable callback per index). Attaching one ref to every row corrupts measurements.
 4. **Pass a realistic `estimateSize`** (average row height). It is only a starting guess until real measurements arrive; underestimates overlap, overestimates leave temporary gaps.
-5. **`scrollToIndex` is not synchronous.** For far-away targets the hook jumps to the estimated position, measures rows around the target, and corrects over the following frames. A user scroll during that settle cancels it and hands control back. Do not assert on `scrollTop` in the same tick.
+5. **`scrollToIndex` is not synchronous.** For far-away targets the hook jumps to the estimated position, measures rows around the target, and corrects over the following frames. A user scroll during that settle cancels it and hands control back. Do not assert on `scrollTop` in the same tick. An index outside `[0, count)` is a silent no-op.
 6. **Vertical scrolling only.** No horizontal virtualization, no sticky columns; style wide tables with per-column widths and `flexShrink: 0` so the header and body stay aligned.
 7. **`headerHeight` shifts the visible window** below a `position: sticky` header; item `start` values stay absolute relative to the content top either way.
+
+## Dynamic data (growing counts, filtering, reordering)
+
+`count` may change at any time — appending rows, streaming, filtering:
+
+- Measured heights survive count changes: they are kept and re-applied by index, and `estimateSize` is called only for indices that did not exist before. Appending at the end is seamless.
+- Measurements are bound to the **index, not the item**. After a filter or reorder, an index inherits the previous item's height for one or two frames until `ResizeObserver` re-measures; it self-corrects. Prefer stable item keys (`item.id`) over `key={item.index}` when data mutates.
 
 ## SSR
 
