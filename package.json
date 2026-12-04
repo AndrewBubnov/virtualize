@@ -21,8 +21,7 @@
     "lib",
     "skills",
     "README.md",
-    "LICENSE",
-    "llms.txt"
+    "LICENSE"
   ],
   "sideEffects": false,
   "author": {
