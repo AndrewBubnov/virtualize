@@ -151,7 +151,8 @@ export function useVirtualizer({ count, estimateSize, overscan = DEFAULT_OVERSCA
 		if (typeof ResizeObserver === 'undefined') return;
 
 		const observer = new ResizeObserver(([entry]) => {
-			const height = entry?.borderBoxSize[0]?.blockSize;
+			// borderBoxSize is missing on older Safari (< 15.4): do not throw inside the observer.
+			const height = entry?.borderBoxSize?.[0]?.blockSize;
 			if (height == null || !fenwickRef.current) return;
 
 			const tree = fenwickRef.current;

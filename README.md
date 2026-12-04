@@ -6,6 +6,21 @@ One hook for vertical virtualized lists and tables with dynamic row heights. Row
 
 > 👉 TL;DR? **[Try the live playground](https://clear-virtualize-sandbox.vercel.app/)** — no setup, click around.
 
+This library ships an agent skill: `skills/getting-started/SKILL.md` — setup, measurement rules, `scrollToIndex`/settle semantics, `headerHeight`, SSR, and reference files by task. Point your coding agent at it before writing code against this library:
+
+```sh
+npx clear-virtualizer skill           # print SKILL.md (stamped with the package version)
+npx clear-virtualizer skill install   # copy it to .claude/skills/clear-virtualizer/ (--to <dir> for other agents)
+```
+
+If the skill was not picked up, the agent contract is this README plus the `lib/index.d.ts` of the installed version — they win over any report or summary, and automation claims ("this hook invalidates X") are verified there, not assumed. The fastest traps:
+
+-   **A fixed `height` on rows** breaks auto-measurement — let rows size naturally.
+-   **Wrong positioning**: rows must be absolutely positioned inside a `position: relative` spacer of `height: scrollHeight` and moved with `transform: translateY(item.start)`, not `top`/margins.
+-   **Reusing one `getMeasureRef(0)` for all rows** corrupts measurements — call `getMeasureRef(index)` per row.
+-   **Assuming `scrollToIndex` is synchronous**: it settles over several frames after a jump, and a user scroll during the settle cancels it.
+-   **Horizontal scrolling**: out of scope — vertical only, no sticky columns.
+
 ## Install
 
 ```sh

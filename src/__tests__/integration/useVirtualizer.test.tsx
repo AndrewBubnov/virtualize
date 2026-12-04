@@ -324,6 +324,121 @@ describe('useVirtualizer', () => {
 		expect(result.current.virtualItems.map(v => v.index)).not.toContain(50);
 	});
 
+	it('returns stable ref callbacks per index', () => {
+		const { result } = setup(10);
+
+		expect(result.current.getMeasureRef(3)).toBe(result.current.getMeasureRef(3));
+		expect(result.current.getMeasureRef(3)).not.toBe(result.current.getMeasureRef(4));
+	});
+
+	it('ignores ResizeObserver entries without borderBoxSize (older Safari)', () => {
+		let resizeCallback: ResizeObserverCallback | undefined;
+		vi.stubGlobal(
+			'ResizeObserver',
+			class {
+				constructor(cb: ResizeObserverCallback) {
+					resizeCallback = cb;
+				}
+				observe = vi.fn();
+				disconnect = vi.fn();
+				unobserve = vi.fn();
+			}
+		);
+
+		const { result } = setup(5, { estimateSize: () => 40 });
+
+		expect(() => {
+			act(() => {
+				resizeCallback!([{} as unknown as ResizeObserverEntry], {} as ResizeObserver);
+			});
+		}).not.toThrow();
+		// No measurement was reported: the estimate stays intact.
+		expect(result.current.scrollHeight).toBe(5 * ROW_HEIGHT);
+
+		vi.unstubAllGlobals();
+	});
+
+	it('falls back to the default size when estimateSize returns 0', () => {
+		const { result } = setup(5, { estimateSize: () => 0 });
+		expect(result.current.scrollHeight).toBe(5 * 24); // DEFAULT_SIZE = 24
+	});
+
+	it('preserves measured row sizes when count shrinks', () => {
+		const itemCallbacks: ResizeObserverCallback[] = [];
+		vi.stubGlobal(
+			'ResizeObserver',
+			class {
+				constructor(cb: ResizeObserverCallback) {
+					itemCallbacks.push(cb);
+				}
+				observe = vi.fn();
+				disconnect = vi.fn();
+				unobserve = vi.fn();
+			}
+		);
+
+		const el = createScrollElement(200);
+		const { result, rerender } = renderHook(
+			({ count }: { count: number }) => useVirtualizer({ count, estimateSize: () => 40, overscan: 0 }),
+			{ initialProps: { count: 5 } }
+		);
+
+		act(() => {
+			result.current.scrollRef(el);
+		});
+
+		// Measure row 0 as 100px (callbacks[0] is the container observer).
+		const rowEl = document.createElement('div');
+		act(() => {
+			result.current.getMeasureRef(0)(rowEl);
+		});
+		act(() => {
+			itemCallbacks[1](
+				[{ borderBoxSize: [{ blockSize: 100 }] } as unknown as ResizeObserverEntry],
+				{} as ResizeObserver
+			);
+		});
+		expect(result.current.scrollHeight).toBe(100 + 4 * 40);
+
+		// Shrinking the count must keep row 0 at 100px instead of resetting it to the estimate.
+		rerender({ count: 3 });
+		expect(result.current.scrollHeight).toBe(100 + 2 * 40);
+		expect(result.current.virtualItems[1].start).toBe(100);
+
+		vi.unstubAllGlobals();
+	});
+
+	it('a second scrollToIndex during settle re-targets the jump', async () => {
+		vi.stubGlobal(
+			'ResizeObserver',
+			class {
+				observe = vi.fn();
+				disconnect = vi.fn();
+				unobserve = vi.fn();
+			}
+		);
+
+		const { result, el } = setup(COUNT, { clientHeight: 200 });
+
+		act(() => {
+			result.current.scrollToIndex(50, { align: 'start' });
+		});
+		act(() => {
+			result.current.scrollToIndex(10, { align: 'start' });
+		});
+
+		await act(async () => {
+			await new Promise(res => setTimeout(res, 300)); // Let the rAF settle chain flush.
+		});
+
+		expect(el.scrollTop).toBe(10 * ROW_HEIGHT);
+		const indexes = result.current.virtualItems.map(v => v.index);
+		expect(indexes).toContain(10);
+		expect(indexes).not.toContain(50);
+
+		vi.unstubAllGlobals();
+	});
+
 	it('recalculates viewport when container resizes', () => {
 		const callbacks: ResizeObserverCallback[] = [];
 		vi.stubGlobal(
