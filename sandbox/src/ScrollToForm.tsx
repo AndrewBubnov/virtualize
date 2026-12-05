@@ -4,9 +4,10 @@ import type { ScrollAlign } from 'clear-virtualizer';
 type ScrollToFormProps = {
 	count: number;
 	onJump: (index: number, align: ScrollAlign) => void;
+	label?: string;
 };
 
-export const ScrollToForm = ({ count, onJump }: ScrollToFormProps) => {
+export const ScrollToForm = ({ count, onJump, label = 'Go to row' }: ScrollToFormProps) => {
 	const [raw, setRaw] = useState('');
 	const [align, setAlign] = useState<ScrollAlign>('start');
 
@@ -22,7 +23,7 @@ export const ScrollToForm = ({ count, onJump }: ScrollToFormProps) => {
 	return (
 		<form className="goto-form" onSubmit={submit}>
 			<label>
-				Go to row
+				{label}
 				<input
 					type="number"
 					min={1}

@@ -10,6 +10,7 @@
 	},
 	"dependencies": {
 		"@tanstack/react-table": "^8.21.3",
+		"clear-react-router": "^2.9.7",
 		"i18next": "^27.2.10",
 		"i18next-browser-languagedetector": "^8.3.1",
 		"react": "^18.2.0",
@@ -17,8 +18,8 @@
 		"react-i18next": "^18.0.3"
 	},
 	"devDependencies": {
-		"@types/react": "^18.2.15",
-		"@types/react-dom": "^18.2.7",
+		"@types/react": "^19.3.3",
+		"@types/react-dom": "^19.3.0",
 		"@vitejs/plugin-react": "^4.0.3",
 		"typescript": "^5.0.2",
 		"vite": "^4.4.5"

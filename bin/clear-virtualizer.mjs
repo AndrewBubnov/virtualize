@@ -5,6 +5,7 @@
 //   clear-virtualizer skill install    copy it to .claude/skills/clear-virtualizer/
 //   clear-virtualizer skill install --to <dir>   copy it to <dir>/clear-virtualizer/
 
+import { cpSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
@@ -52,10 +53,12 @@ async function main() {
 	}
 
 	const targetDir = join(targetRoot, 'clear-virtualizer');
-	const targetFile = join(targetDir, 'SKILL.md');
 	await mkdir(targetDir, { recursive: true });
-	await writeFile(targetFile, skill);
-	console.log(`Skill written to ${targetFile}`);
+	// Copy the whole skill directory (SKILL.md + references/), then overwrite
+	// SKILL.md with the version-stamped copy.
+	cpSync(join(pkgRoot, 'skills', 'getting-started'), targetDir, { recursive: true });
+	await writeFile(join(targetDir, 'SKILL.md'), skill);
+	console.log(`Skill written to ${join(targetDir, 'SKILL.md')}`);
 }
 
 main().catch(error => {

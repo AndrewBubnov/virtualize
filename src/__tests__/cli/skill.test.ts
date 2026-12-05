@@ -32,6 +32,8 @@ describe('skill CLI', () => {
 			const file = join(dir, 'clear-virtualizer', 'SKILL.md');
 			expect(existsSync(file)).toBe(true);
 			expect(readFileSync(file, 'utf8')).toContain(`Package version: ${version}`);
+			// The whole skill directory is copied, reference files included.
+			expect(existsSync(join(dir, 'clear-virtualizer', 'references', 'testing.md'))).toBe(true);
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}

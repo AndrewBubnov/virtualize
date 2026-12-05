@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FenwickTree } from '../fenwickTree';
 import { useLatest } from './useLatest';
-import { classifySettleScroll, computeTargetScrollTop, getFenwickTree, getScale, getViewportRange } from '../utils';
+import { classifySettleScroll, computeTargetScrollOffset, getFenwickTree, getScale, getViewportRange } from '../utils';
 import {
 	DEFAULT_OVERSCAN,
 	SCROLL_CONVERGED_THRESHOLD,
@@ -21,8 +21,10 @@ export type Options = {
 	count: number;
 	estimateSize?: (index: number) => number;
 	overscan?: number;
-	/** Height in px of a sticky header overlaying the top of the scroll container. Excluded from the visible window. */
+	/** Height in px of a sticky header overlaying the top of the scroll container. Excluded from the visible window. Vertical axis only. */
 	headerHeight?: number;
+	/** Scroll direction. Items are laid out along this axis: 'vertical' positions rows with translateY, 'horizontal' columns with translateX. Default 'vertical'. */
+	axis?: 'vertical' | 'horizontal';
 };
 
 export type ScrollAlign = 'start' | 'center' | 'end';
@@ -32,8 +34,32 @@ type PendingTarget = {
 	align: ScrollAlign;
 };
 
-export function useVirtualizer({ count, estimateSize, overscan = DEFAULT_OVERSCAN, headerHeight = 0 }: Options) {
-	const headerOffset = Math.max(headerHeight, 0);
+// Axis-dependent accessors. The rest of the hook is direction-agnostic.
+const scrollOffsetOf = (el: HTMLElement, horizontal: boolean) => (horizontal ? el.scrollLeft : el.scrollTop);
+const writeScrollOffset = (el: HTMLElement, value: number, horizontal: boolean) => {
+	if (horizontal) el.scrollLeft = value;
+	else el.scrollTop = value;
+};
+const containerSizeOf = (el: HTMLElement, horizontal: boolean) => (horizontal ? el.clientWidth : el.clientHeight);
+
+export function useVirtualizer({
+	count,
+	estimateSize,
+	overscan = DEFAULT_OVERSCAN,
+	headerHeight = 0,
+	axis = 'vertical',
+}: Options) {
+	const horizontal = axis === 'horizontal';
+	// A sticky overlay only exists on the vertical axis; there is no left sticky column support.
+	const headerOffset = horizontal ? 0 : Math.max(headerHeight, 0);
+	const headerWarnedRef = useRef(false);
+
+	if (process.env.NODE_ENV !== 'production' && horizontal && headerHeight !== 0 && !headerWarnedRef.current) {
+		headerWarnedRef.current = true;
+		console.warn(
+			'[clear-virtualizer] headerHeight is ignored when axis is "horizontal" (sticky overlays are vertical-only).'
+		);
+	}
 	const [scrollOffset, setScrollOffset] = useState<{ value: number }>({ value: 0 });
 	const [forcedRange, setForcedRange] = useState<{ start: number; end: number } | null>(null);
 	const scrollElementRef = useRef<HTMLElement | null>(null);
@@ -42,6 +68,7 @@ export function useVirtualizer({ count, estimateSize, overscan = DEFAULT_OVERSCA
 	const observersRef = useRef<Map<number, { observer: ResizeObserver; element: HTMLElement }>>(new Map());
 	const containerObserverRef = useRef<ResizeObserver | null>(null);
 	const prevCountRef = useRef(count);
+	const prevAxisRef = useRef(axis);
 	const fenwickRef = useRef<FenwickTree | null>(null);
 	const refCacheRef = useRef<Map<number, (el: HTMLElement | null) => void>>(new Map());
 	const countRef = useLatest(count);
@@ -55,6 +82,18 @@ export function useVirtualizer({ count, estimateSize, overscan = DEFAULT_OVERSCA
 
 	if (fenwickRef.current === null || !fenwickRef.current.total())
 		fenwickRef.current = getFenwickTree(count, estimateSize);
+
+	if (prevAxisRef.current !== axis) {
+		// Sizes measured on the old axis (heights vs widths) are meaningless on the
+		// new one: start over. Clearing the ref cache changes the ref identities, so
+		// React re-attaches every row ref and the new axis gets measured afresh.
+		fenwickRef.current = getFenwickTree(count, estimateSize);
+		prevCountRef.current = count;
+		refCacheRef.current.clear();
+		observersRef.current.forEach(entry => entry.observer.disconnect());
+		observersRef.current.clear();
+		prevAxisRef.current = axis;
+	}
 
 	if (prevCountRef.current !== count) {
 		const prevTree = fenwickRef.current;
@@ -79,32 +118,32 @@ export function useVirtualizer({ count, estimateSize, overscan = DEFAULT_OVERSCA
 		(physicalScrollOffset: number) => {
 			const el = scrollElementRef.current;
 			const tree = fenwickRef.current;
-			if (!el || count === 0 || !tree) return { virtualItems: [], scrollHeight: 0 };
+			if (!el || count === 0 || !tree) return { virtualItems: [], scrollHeight: 0, totalSize: 0 };
 
-			const containerHeight = el.clientHeight;
+			const containerSize = containerSizeOf(el, horizontal);
 			const logicalTotal = tree.total();
 			const { scale, physicalTotal } = getScale(logicalTotal);
-			// Rows hidden behind the sticky header are not visible: the window
-			// starts below it. Item positions stay canvas-absolute either way.
-			const visibleHeight = Math.max(containerHeight - headerOffset, 0);
+			// Items hidden behind the sticky overlay are not visible: the window
+			// starts past it. Item positions stay canvas-absolute either way.
+			const visibleSize = Math.max(containerSize - headerOffset, 0);
 
 			const pendingTarget = pendingTargetRef.current;
 			let logicalScrollOffset: number;
 
 			if (pendingTarget !== null) {
-				const { targetScrollTop, logicalScrollOffset: targetLogicalOffset } = computeTargetScrollTop(
+				const { targetScrollOffset, logicalScrollOffset: targetLogicalOffset } = computeTargetScrollOffset(
 					tree,
 					pendingTarget.index,
 					pendingTarget.align,
-					containerHeight,
+					containerSize,
 					scale,
 					count,
 					headerOffset
 				);
 				logicalScrollOffset = targetLogicalOffset;
 
-				if (Math.abs(el.scrollTop - targetScrollTop) > SCROLL_CONVERGED_THRESHOLD) {
-					el.scrollTop = targetScrollTop;
+				if (Math.abs(scrollOffsetOf(el, horizontal) - targetScrollOffset) > SCROLL_CONVERGED_THRESHOLD) {
+					writeScrollOffset(el, targetScrollOffset, horizontal);
 				}
 			} else {
 				logicalScrollOffset = (physicalScrollOffset + headerOffset) / scale;
@@ -120,7 +159,7 @@ export function useVirtualizer({ count, estimateSize, overscan = DEFAULT_OVERSCA
 				const { startIndex: viewportStartIndex, endIndex: viewportEndIndex } = getViewportRange(
 					tree,
 					logicalScrollOffset,
-					pendingTarget !== null ? containerHeight : visibleHeight,
+					pendingTarget !== null ? containerSize : visibleSize,
 					scale,
 					overscan,
 					count
@@ -142,9 +181,9 @@ export function useVirtualizer({ count, estimateSize, overscan = DEFAULT_OVERSCA
 				offset += size;
 			}
 
-			return { virtualItems, scrollHeight: physicalTotal };
+			return { virtualItems, scrollHeight: physicalTotal, totalSize: physicalTotal };
 		},
-		[count, forcedRange, overscan, headerOffset]
+		[count, forcedRange, overscan, headerOffset, horizontal]
 	);
 
 	const observeItem = useCallback((index: number, element: HTMLElement) => {
@@ -152,24 +191,26 @@ export function useVirtualizer({ count, estimateSize, overscan = DEFAULT_OVERSCA
 
 		const observer = new ResizeObserver(([entry]) => {
 			// borderBoxSize is missing on older Safari (< 15.4): do not throw inside the observer.
-			const height = entry?.borderBoxSize?.[0]?.blockSize;
-			if (height == null || !fenwickRef.current) return;
+			const box = entry?.borderBoxSize?.[0];
+			// Vertical items are measured by block size (height), horizontal ones by inline size (width).
+			const measuredSize = horizontal ? box?.inlineSize : box?.blockSize;
+			if (measuredSize == null || !fenwickRef.current) return;
 
 			const tree = fenwickRef.current;
 			const { scale } = getScale(tree.total());
-			const logicalHeight = height / scale;
+			const logicalSize = measuredSize / scale;
 
 			const prevSize = tree.prefixSum(index + 1) - tree.prefixSum(index);
-			if (Math.abs(prevSize - logicalHeight) < 0.5) return;
+			if (Math.abs(prevSize - logicalSize) < 0.5) return;
 
-			tree.update(index, logicalHeight - prevSize);
+			tree.update(index, logicalSize - prevSize);
 			treeVersionRef.current += 1;
 			setScrollOffset(prevState => ({ ...prevState }));
 		});
 
 		observer.observe(element);
 		observersRef.current.set(index, { observer, element });
-	}, []);
+	}, [horizontal]);
 
 	const measureElement = useCallback(
 		(element: HTMLElement | null, index: number) => {
@@ -209,14 +250,14 @@ export function useVirtualizer({ count, estimateSize, overscan = DEFAULT_OVERSCA
 		[measureElement]
 	);
 
-	const releaseSettle = useCallback((scrollTop: number) => {
+	const releaseSettle = useCallback((scrollOffset: number) => {
 		if (tickRafRef.current !== null) {
 			cancelAnimationFrame(tickRafRef.current);
 			tickRafRef.current = null;
 		}
 		pendingTargetRef.current = null;
 		setForcedRange(null);
-		setScrollOffset({ value: scrollTop });
+		setScrollOffset({ value: scrollOffset });
 	}, []);
 
 	const scheduleTick = useCallback(() => {
@@ -232,28 +273,29 @@ export function useVirtualizer({ count, estimateSize, overscan = DEFAULT_OVERSCA
 			const overscanValue = overscanRef.current;
 			settleFramesRef.current += 1;
 			if (settleFramesRef.current > SETTLE_MAX_FRAMES) {
-				releaseSettle(el.scrollTop);
+				releaseSettle(scrollOffsetOf(el, horizontal));
 				return;
 			}
 
 			const { scale } = getScale(tree.total());
-			const { targetScrollTop } = computeTargetScrollTop(
+			const { targetScrollOffset } = computeTargetScrollOffset(
 				tree,
 				pending.index,
 				pending.align,
-				el.clientHeight,
+				containerSizeOf(el, horizontal),
 				scale,
 				countValue,
 				headerOffset
 			);
+			const currentOffset = scrollOffsetOf(el, horizontal);
 			const kind = classifySettleScroll(
-				el.scrollTop,
-				targetScrollTop,
+				currentOffset,
+				targetScrollOffset,
 				treeVersionRef.current,
 				versionAtJumpRef.current
 			);
 			if (kind === 'user') {
-				releaseSettle(el.scrollTop);
+				releaseSettle(currentOffset);
 				return;
 			}
 			if (kind === 'stale-tree') {
@@ -275,20 +317,20 @@ export function useVirtualizer({ count, estimateSize, overscan = DEFAULT_OVERSCA
 			}
 			const { startIndex, endIndex } = getViewportRange(
 				tree,
-				(el.scrollTop + headerOffset) / scale,
-				Math.max(el.clientHeight - headerOffset, 0),
+				(currentOffset + headerOffset) / scale,
+				Math.max(containerSizeOf(el, horizontal) - headerOffset, 0),
 				scale,
 				overscanValue,
 				countValue
 			);
 			const targetIndex = Math.max(0, Math.min(pending.index, countValue - 1));
 			if (targetIndex < startIndex || targetIndex > endIndex) {
-				releaseSettle(el.scrollTop);
+				releaseSettle(currentOffset);
 				return;
 			}
-			releaseSettle(el.scrollTop);
+			releaseSettle(currentOffset);
 		});
-	}, [releaseSettle, countRef, overscanRef, headerOffset]);
+	}, [releaseSettle, countRef, overscanRef, headerOffset, horizontal]);
 
 	const handleScroll = useCallback(() => {
 		if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
@@ -299,38 +341,39 @@ export function useVirtualizer({ count, estimateSize, overscan = DEFAULT_OVERSCA
 			const tree = fenwickRef.current;
 			if (!el || !tree) return;
 			const pending = pendingTargetRef.current;
+			const currentOffset = scrollOffsetOf(el, horizontal);
 			if (pending !== null) {
 				const { scale } = getScale(tree.total());
-				const { targetScrollTop } = computeTargetScrollTop(
+				const { targetScrollOffset } = computeTargetScrollOffset(
 					tree,
 					pending.index,
 					pending.align,
-					el.clientHeight,
+					containerSizeOf(el, horizontal),
 					scale,
 					countRef.current,
 					headerOffset
 				);
 				const kind = classifySettleScroll(
-					el.scrollTop,
-					targetScrollTop,
+					currentOffset,
+					targetScrollOffset,
 					treeVersionRef.current,
 					versionAtJumpRef.current
 				);
 				if (kind === 'user') {
-					releaseSettle(el.scrollTop);
+					releaseSettle(currentOffset);
 					return;
 				}
 				if (kind === 'stale-tree') versionAtJumpRef.current = treeVersionRef.current;
 			}
-			setScrollOffset({ value: el.scrollTop });
+			setScrollOffset({ value: currentOffset });
 		});
-	}, [releaseSettle, countRef, headerOffset]);
+	}, [releaseSettle, countRef, headerOffset, horizontal]);
 
 	const scrollRef = useCallback((element: HTMLElement | null) => {
 		scrollElementRef.current = element;
 		setScrollElement(element);
-		setScrollOffset(element ? { value: element.scrollTop } : { value: 0 });
-	}, []);
+		setScrollOffset(element ? { value: scrollOffsetOf(element, horizontal) } : { value: 0 });
+	}, [horizontal]);
 
 	// Subscriptions live here (not in the ref callback) so React StrictMode
 	// remounts — which re-run effects but do not re-fire ref callbacks —
@@ -363,7 +406,7 @@ export function useVirtualizer({ count, estimateSize, overscan = DEFAULT_OVERSCA
 		};
 	}, [scrollElement, handleScroll, observeItem]);
 
-	const { virtualItems, scrollHeight } = useMemo(
+	const { virtualItems, scrollHeight, totalSize } = useMemo(
 		() => computeItems(scrollOffset.value),
 		[computeItems, scrollOffset]
 	);
@@ -399,5 +442,5 @@ export function useVirtualizer({ count, estimateSize, overscan = DEFAULT_OVERSCA
 		[count, jumpToIndex]
 	);
 
-	return { virtualItems: virtualItems ?? [], scrollHeight, scrollToIndex, scrollRef, getMeasureRef };
+	return { virtualItems: virtualItems ?? [], scrollHeight, totalSize, scrollToIndex, scrollRef, getMeasureRef };
 }

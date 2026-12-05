@@ -641,3 +641,265 @@ describe('useVirtualizer count change', () => {
 		vi.unstubAllGlobals();
 	});
 });
+
+describe('useVirtualizer horizontal axis', () => {
+	const COUNT = 100;
+	const COL_WIDTH = 40;
+	const VIEWPORT = 200;
+
+	function createHorizontalElement(clientWidth: number = VIEWPORT) {
+		const el = document.createElement('div');
+		Object.defineProperty(el, 'clientWidth', { value: clientWidth, configurable: true });
+		Object.defineProperty(el, 'clientHeight', { value: 100, configurable: true });
+		Object.defineProperty(el, 'scrollLeft', { value: 0, writable: true, configurable: true });
+		return el;
+	}
+
+	function setupHorizontal(
+		count: number,
+		options: { clientWidth?: number; estimateSize?: (i: number) => number; overscan?: number } = {}
+	) {
+		const { clientWidth = VIEWPORT, estimateSize = () => COL_WIDTH, overscan = 3 } = options;
+		const el = createHorizontalElement(clientWidth);
+		const { result } = renderHook(() => useVirtualizer({ count, estimateSize, overscan, axis: 'horizontal' }));
+
+		act(() => {
+			result.current.scrollRef(el);
+		});
+
+		return { result, el };
+	}
+
+	it('lays items out along the horizontal axis', () => {
+		const { result } = setupHorizontal(COUNT, { overscan: 0 });
+
+		expect(result.current.totalSize).toBe(COUNT * COL_WIDTH);
+		expect(result.current.scrollHeight).toBe(COUNT * COL_WIDTH); // legacy alias
+		expect(result.current.virtualItems[0]).toMatchObject({ index: 0, start: 0, size: COL_WIDTH, end: COL_WIDTH });
+		expect(result.current.virtualItems.map(v => v.index)).toEqual([0, 1, 2, 3, 4, 5]);
+	});
+
+	it('follows horizontal scrolling via scrollLeft', async () => {
+		const { result, el } = setupHorizontal(COUNT, { overscan: 0 });
+
+		await act(async () => {
+			el.scrollLeft = 400;
+			el.dispatchEvent(new Event('scroll'));
+			await new Promise(res => setTimeout(res, 20));
+		});
+
+		// Window starts at index 10 (400 / 40), no overscan.
+		expect(result.current.virtualItems[0].index).toBe(10);
+		expect(result.current.virtualItems[0].start).toBe(400);
+	});
+
+	it('scrollToIndex writes to scrollLeft', () => {
+		const { result, el } = setupHorizontal(COUNT, { overscan: 0 });
+
+		act(() => {
+			result.current.scrollToIndex(10, { align: 'center' });
+		});
+		// Same math as the vertical axis: 10 * 40 - (200 - 40) / 2.
+		expect(el.scrollLeft).toBe(10 * COL_WIDTH - (VIEWPORT - COL_WIDTH) / 2);
+		expect(el.scrollTop).toBe(0); // untouched
+	});
+
+	it('measures column widths via inlineSize', () => {
+		let resizeCallback: ResizeObserverCallback | undefined;
+		vi.stubGlobal(
+			'ResizeObserver',
+			class {
+				constructor(cb: ResizeObserverCallback) {
+					resizeCallback = cb;
+				}
+				observe = vi.fn();
+				disconnect = vi.fn();
+				unobserve = vi.fn();
+			}
+		);
+
+		const { result } = setupHorizontal(5, { estimateSize: () => 40, overscan: 0 });
+		expect(result.current.totalSize).toBe(200);
+
+		const colEl = document.createElement('div');
+		act(() => {
+			result.current.getMeasureRef(0)(colEl);
+		});
+		act(() => {
+			resizeCallback!([{ borderBoxSize: [{ inlineSize: 120, blockSize: 40 }] } as unknown as ResizeObserverEntry], {} as ResizeObserver);
+		});
+
+		// inlineSize (width) is the measured size on the horizontal axis; blockSize must be ignored.
+		expect(result.current.totalSize).toBe(120 + 4 * 40);
+		expect(result.current.virtualItems[1].start).toBe(120);
+
+		vi.unstubAllGlobals();
+	});
+
+	it('scrollToIndex on the horizontal axis settles with target in viewport', async () => {
+		vi.stubGlobal(
+			'ResizeObserver',
+			class {
+				constructor(_cb: ResizeObserverCallback) {
+					void _cb;
+				}
+				observe = vi.fn();
+				disconnect = vi.fn();
+				unobserve = vi.fn();
+			}
+		);
+
+		const { result, el } = setupHorizontal(1000, { overscan: 0 });
+
+		act(() => {
+			result.current.scrollToIndex(500, { align: 'start' });
+		});
+		expect(el.scrollLeft).toBe(500 * COL_WIDTH);
+
+		vi.unstubAllGlobals();
+	});
+
+	it('scrollToIndex settles with target in viewport after re-measurement', async () => {
+		const callbacks: ResizeObserverCallback[] = [];
+		vi.stubGlobal(
+			'ResizeObserver',
+			class {
+				constructor(cb: ResizeObserverCallback) {
+					callbacks.push(cb);
+				}
+				observe = vi.fn();
+				disconnect = vi.fn();
+				unobserve = vi.fn();
+			}
+		);
+
+		const { result, el } = setupHorizontal(1000, { overscan: 0 });
+
+		act(() => {
+			result.current.scrollToIndex(500, { align: 'start' });
+		});
+		expect(el.scrollLeft).toBe(500 * COL_WIDTH);
+
+		// Report 120px real column widths vs the 40px estimate.
+		act(() => {
+			for (let i = 497; i <= 503; i++) {
+				result.current.getMeasureRef(i)(document.createElement('div'));
+			}
+		});
+		act(() => {
+			for (const cb of callbacks) {
+				cb(
+					[{ borderBoxSize: [{ inlineSize: 120, blockSize: 40 }] } as unknown as ResizeObserverEntry],
+					{} as ResizeObserver
+				);
+			}
+		});
+
+		await act(async () => {
+			await new Promise(res => setTimeout(res, 300)); // Let the rAF settle chain flush.
+		});
+
+		// prefixSum(500) = 497*40 + 3*120 = 20240
+		expect(el.scrollLeft).toBe(20240);
+		expect(result.current.virtualItems.find(v => v.index === 500)?.start).toBe(el.scrollLeft);
+
+		vi.unstubAllGlobals();
+	});
+
+	it('applies overscan on the horizontal axis', () => {
+		const { result: withOverscan } = setupHorizontal(COUNT, { overscan: 5 });
+		const { result: withoutOverscan } = setupHorizontal(COUNT, { overscan: 0 });
+
+		expect(withOverscan.current.virtualItems.length).toBeGreaterThan(withoutOverscan.current.virtualItems.length);
+	});
+
+	it('recalculates the window when the container width changes', () => {
+		const callbacks: ResizeObserverCallback[] = [];
+		vi.stubGlobal(
+			'ResizeObserver',
+			class {
+				constructor(cb: ResizeObserverCallback) {
+					callbacks.push(cb);
+				}
+				observe = vi.fn();
+				disconnect = vi.fn();
+				unobserve = vi.fn();
+			}
+		);
+
+		const { result, el } = setupHorizontal(COUNT, { overscan: 0 });
+		expect(result.current.virtualItems.map(v => v.index)).toEqual([0, 1, 2, 3, 4, 5]);
+
+		// Widen the container to 400px: the only observer so far is the container one.
+		Object.defineProperty(el, 'clientWidth', { value: 400, configurable: true });
+		act(() => {
+			callbacks[callbacks.length - 1](
+				[{ borderBoxSize: [{ blockSize: 400 }] } as unknown as ResizeObserverEntry],
+				{} as ResizeObserver
+			);
+		});
+
+		expect(result.current.virtualItems.map(v => v.index)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+
+		vi.unstubAllGlobals();
+	});
+
+	it('warns in dev when headerHeight is set on the horizontal axis', () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+		renderHook(() => useVirtualizer({ count: 5, estimateSize: () => 40, headerHeight: 50, axis: 'horizontal' }));
+
+		expect(warn).toHaveBeenCalledTimes(1);
+		expect(String(warn.mock.calls[0][0])).toContain('headerHeight');
+
+		warn.mockRestore();
+	});
+
+	it('switching axis at runtime resets measurements and re-arms row refs', () => {
+		const callbacks: ResizeObserverCallback[] = [];
+		vi.stubGlobal(
+			'ResizeObserver',
+			class {
+				constructor(cb: ResizeObserverCallback) {
+					callbacks.push(cb);
+				}
+				observe = vi.fn();
+				disconnect = vi.fn();
+				unobserve = vi.fn();
+			}
+		);
+
+		const el = createHorizontalElement(VIEWPORT);
+		const { result, rerender } = renderHook(
+			({ axis }: { axis: 'vertical' | 'horizontal' }) =>
+				useVirtualizer({ count: 5, estimateSize: () => 40, overscan: 0, axis }),
+			{ initialProps: { axis: 'vertical' as 'vertical' | 'horizontal' } }
+		);
+
+		act(() => {
+			result.current.scrollRef(el);
+		});
+		const refBefore = result.current.getMeasureRef(0);
+
+		// Measure row 0 as 100px tall on the vertical axis (callbacks[1] is the item observer).
+		act(() => {
+			result.current.getMeasureRef(0)(document.createElement('div'));
+		});
+		act(() => {
+			callbacks[callbacks.length - 1](
+				[{ borderBoxSize: [{ blockSize: 100 }] } as unknown as ResizeObserverEntry],
+				{} as ResizeObserver
+			);
+		});
+		expect(result.current.totalSize).toBe(100 + 4 * 40);
+
+		rerender({ axis: 'horizontal' });
+
+		// Heights measured on the vertical axis are meaningless as widths: back to estimates.
+		expect(result.current.totalSize).toBe(5 * 40);
+		// Cleared ref cache changes ref identities, so React re-attaches every row ref.
+		expect(result.current.getMeasureRef(0)).not.toBe(refBefore);
+
+		vi.unstubAllGlobals();
+	});
+});

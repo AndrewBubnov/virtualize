@@ -183,3 +183,87 @@
 	font-size: 13px;
 	color: #555;
 }
+
+/* Router navigation — palette borrowed from clear-react-router's sandbox */
+.sandbox-page {
+	--cv-accent: #3c46c9;
+	--cv-accent-bg: rgba(99, 102, 241, 0.1);
+	--cv-accent-border: rgba(99, 102, 241, 0.26);
+	--cv-border: rgba(17, 24, 39, 0.09);
+	--cv-surface: rgba(255, 255, 255, 0.66);
+	--cv-surface-strong: rgba(255, 255, 255, 0.88);
+}
+
+.sandbox-navbar {
+	position: sticky;
+	top: 0;
+	z-index: 10;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	flex-wrap: wrap;
+	margin: 0 -16px 20px;
+	padding: 10px 16px;
+	background: var(--cv-surface-strong);
+	backdrop-filter: blur(8px);
+	border-bottom: 1px solid var(--cv-border);
+}
+
+.sandbox-brand {
+	font-weight: 700;
+	letter-spacing: -0.01em;
+	color: #111827;
+	white-space: nowrap;
+}
+
+.sandbox-nav {
+	display: flex;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.sandbox-nav a {
+	padding: 6px 16px;
+	border: 1px solid var(--cv-border);
+	border-radius: 6px;
+	text-decoration: none;
+	color: inherit;
+	font-weight: 500;
+	background: var(--cv-surface);
+}
+
+.sandbox-nav a:hover {
+	border-color: var(--cv-accent-border);
+	color: var(--cv-accent);
+}
+
+.sandbox-nav a.active-link {
+	color: var(--cv-accent);
+	background: var(--cv-accent-bg);
+	border-color: var(--cv-accent-border);
+}
+
+.sandbox-nav a.pending-link {
+	opacity: 0.5;
+}
+
+/* Horizontal virtualized columns */
+.scroll-box-horizontal {
+	white-space: nowrap;
+}
+
+.scroll-box-horizontal .scroll-box-inner {
+	min-height: 100%;
+}
+
+.vcols-col {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	height: 100%;
+	padding: 0 16px;
+	border-right: 1px solid #eee;
+	background: #fff;
+	white-space: nowrap;
+}

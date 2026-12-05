@@ -18,25 +18,25 @@ export const getFenwickTree = (count: number, estimateSize?: (index: number) => 
 };
 
 export const classifySettleScroll = (
-	scrollTop: number,
-	targetScrollTop: number,
+	scrollOffset: number,
+	targetScrollOffset: number,
 	version: number,
 	baseVersion: number
 ): SettleScroll => {
-	if (Math.abs(scrollTop - targetScrollTop) <= SCROLL_CONVERGED_THRESHOLD) return 'converged';
+	if (Math.abs(scrollOffset - targetScrollOffset) <= SCROLL_CONVERGED_THRESHOLD) return 'converged';
 	return version !== baseVersion ? 'stale-tree' : 'user';
 };
 
 export const getViewportRange = (
 	tree: FenwickTree,
 	logicalScrollOffset: number,
-	containerHeight: number,
+	containerSize: number,
 	scale: number,
 	overscanValue: number,
 	countValue: number
 ) => {
 	const viewportStart = tree.findByPrefixSum(logicalScrollOffset);
-	const viewportEnd = tree.findByPrefixSum(logicalScrollOffset + containerHeight / scale);
+	const viewportEnd = tree.findByPrefixSum(logicalScrollOffset + containerSize / scale);
 	return {
 		startIndex: Math.max(viewportStart - overscanValue, 0),
 		endIndex: Math.min(viewportEnd + overscanValue + 1, countValue),
@@ -45,36 +45,39 @@ export const getViewportRange = (
 	};
 };
 
-export const computeTargetScrollTop = (
+export const computeTargetScrollOffset = (
 	tree: FenwickTree,
 	index: number,
 	align: 'start' | 'center' | 'end',
-	containerHeight: number,
+	containerSize: number,
 	scale: number,
 	count: number,
-	headerHeight: number = 0
+	headerSize: number = 0
 ) => {
 	const targetIndex = Math.max(0, Math.min(index, count - 1));
 	const targetOffset = tree.prefixSum(targetIndex);
 	const itemLogicalSize = tree.prefixSum(targetIndex + 1) - targetOffset;
-	const visibleHeight = Math.max(containerHeight - headerHeight, 0);
+	const visibleSize = Math.max(containerSize - headerSize, 0);
 
-	// Returned logicalScrollOffset is the top of the *visible* window (below the
-	// sticky header): logical == (scrollTop + header) / scale, so the physical
-	// target is logical * scale - header and the row lands below the header.
+	// Returned logicalScrollOffset is the start of the *visible* window (past the
+	// sticky header): logical == (scrollOffset + header) / scale, so the physical
+	// target is logical * scale - header and the row lands past the header.
 	let logicalScrollOffset: number;
 	switch (align) {
 		case 'center':
-			logicalScrollOffset = targetOffset + (itemLogicalSize - visibleHeight / scale) / 2;
+			logicalScrollOffset = targetOffset + (itemLogicalSize - visibleSize / scale) / 2;
 			break;
 		case 'end':
-			logicalScrollOffset = targetOffset + itemLogicalSize - visibleHeight / scale;
+			logicalScrollOffset = targetOffset + itemLogicalSize - visibleSize / scale;
 			break;
 		default:
 			logicalScrollOffset = targetOffset;
 	}
 
-	// Whole pixels only: a fractional scrollTop leaves the sticky header on a
+	// Whole pixels only: a fractional scroll offset leaves the sticky header on a
 	// fractional offset and the browser may paint a 1px sliver above it.
-	return { targetScrollTop: Math.round(Math.max(0, logicalScrollOffset * scale - headerHeight)), logicalScrollOffset };
+	return {
+		targetScrollOffset: Math.round(Math.max(0, logicalScrollOffset * scale - headerSize)),
+		logicalScrollOffset,
+	};
 };

@@ -2,7 +2,7 @@
 
 # clear-virtualizer
 
-One hook for vertical virtualized lists and tables with dynamic row heights. Rows are measured automatically via `ResizeObserver` — no manual measuring, no fixed heights. Works for an unlimited number of rows.
+One hook for vertical and horizontal virtualized lists and tables with dynamic row heights. Rows are measured automatically via `ResizeObserver` — no manual measuring, no fixed heights. Works for an unlimited number of rows.
 
 > 👉 TL;DR? **[Try the live playground](https://clear-virtualize-sandbox.vercel.app/)** — no setup, click around.
 
@@ -19,7 +19,7 @@ If the skill was not picked up, the agent contract is this README plus the `lib/
 -   **Wrong positioning**: rows must be absolutely positioned inside a `position: relative` spacer of `height: scrollHeight` and moved with `transform: translateY(item.start)`, not `top`/margins.
 -   **Reusing one `getMeasureRef(0)` for all rows** corrupts measurements — call `getMeasureRef(index)` per row.
 -   **Assuming `scrollToIndex` is synchronous**: it settles over several frames after a jump, and a user scroll during the settle cancels it.
--   **Horizontal scrolling**: out of scope — vertical only, no sticky columns.
+-   **Sticky overlays**: `headerHeight` works on the vertical axis only; horizontal mode virtualizes columns via `axis: 'horizontal'` (`translateX`, spacer `width: totalSize`), but there are no sticky (left) columns and 2D grids need two hook instances.
 
 ## Install
 
@@ -48,17 +48,19 @@ const { virtualItems, scrollHeight, scrollRef, getMeasureRef, scrollToIndex } = 
 | `count`        | `number`                                   | Total number of rows                                       |
 | `estimateSize` | `((index: number) => number) \| undefined` | Approximate row height in px, used until a row is measured |
 | `overscan`     | `number \| undefined`                      | Extra rows rendered above/below the viewport (default: 3)  |
-| `headerHeight` | `number \| undefined`                      | Sticky header height in px, excluded from the window (default: 0) |
+| `headerHeight` | `number \| undefined`                      | Sticky header height in px, excluded from the window (default: 0, vertical axis only) |
+| `axis`         | `'vertical' \| 'horizontal' \| undefined`  | Scroll direction; items are laid out along this axis (default: `'vertical'`) |
 
 | Return value    | Type                                                         | Description                                        |
 | --------------- | ------------------------------------------------------------ | -------------------------------------------------- |
 | `virtualItems`  | `VirtualItem[]`                                              | Rows to render: `{ index, start, size, end }` (px) |
-| `scrollHeight`  | `number`                                                     | Total scrollable height (px)                       |
+| `totalSize`     | `number`                                                     | Total size along the virtualization axis: height for `'vertical'`, width for `'horizontal'` |
+| `scrollHeight`  | `number`                                                     | Legacy alias of `totalSize` (kept for backward compatibility) |
 | `scrollRef`     | `(el: HTMLElement \| null) => void`                          | Callback ref — attach to the scroll container      |
 | `getMeasureRef` | `(index: number) => (el: HTMLElement \| null) => void`       | Attach the returned ref to each row for measuring  |
 | `scrollToIndex` | `(index: number, options?: { align?: ScrollAlign }) => void` | Scroll to a row                                    |
 
-Do not set a fixed `height` on rows — let them size naturally so `getMeasureRef` measures the real height. Position rows with `transform: translateY(...)`.
+Do not set a fixed `height` on rows — let them size naturally so `getMeasureRef` measures the real height. Position rows with `transform: translateY(...)`. On the horizontal axis mirror everything: no fixed `width` on columns, `transform: translateX(...)`, spacer `width: totalSize`.
 
 ## List example
 
@@ -230,6 +232,44 @@ export const VirtualTable = () => {
 };
 ```
 
+## Horizontal axis
+
+Pass `axis: 'horizontal'` and the same hook virtualizes columns: sizes are measured from element widths (`inlineSize`), scrolling reads and writes `scrollLeft`, and the viewport is `clientWidth`. No fixed `width` on columns — let them size naturally.
+
+```tsx
+const { virtualItems, totalSize, scrollRef, getMeasureRef, scrollToIndex } = useVirtualizer({
+	count: columns.length,
+	estimateSize: () => 120,
+	axis: 'horizontal',
+});
+
+return (
+<div ref={scrollRef} style={{ overflowX: 'auto' }}>
+	<div style={{ position: 'relative', width: totalSize }}>
+		{virtualItems.map(item => (
+			<div
+				key={item.index}
+				ref={getMeasureRef(item.index)}
+				style={{
+					position: 'absolute',
+					top: 0,
+					left: 0,
+					height: '100%',
+					transform: `translateX(${item.start}px)`,
+				}}
+			>
+				{renderColumn(item.index)}
+			</div>
+		))}
+	</div>
+</div>
+);
+```
+
+`headerHeight` applies to the vertical axis only (there is no left sticky column support). For a 2D grid, use two hook instances — one per axis — and render the cross product of their `virtualItems`.
+
+Treat the axis as fixed per mount: switching `axis` at runtime works, but resets all measurements (sizes measured on the other axis are meaningless) and re-attaches every row ref so the new axis gets measured afresh.
+
 ## scrollToIndex
 
 ```ts
@@ -264,7 +304,8 @@ Server-side rendering is supported: on the server the hook renders an empty cont
 
 ## Limitations
 
--   Vertical scrolling only — no horizontal virtualization, no sticky columns.
+-   `headerHeight` works on the vertical axis only — no sticky (left) columns; for 2D grids combine two hook instances (one per axis).
+-   Right-to-left containers are not supported: in RTL, `scrollLeft` may be negative in some browsers, while the hook assumes non-negative scroll offsets.
 -   The internal offset tree keeps one `float64` per row (~8 MB per million rows).
 
 ## License
