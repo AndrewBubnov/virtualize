@@ -1,6 +1,6 @@
 {
   "name": "clear-virtualizer",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A lightweight React hook for virtualized lists and tables with dynamic row heights, measured automatically",
   "type": "module",
   "main": "./lib/index.cjs",
@@ -11,6 +11,11 @@
       "types": "./lib/index.d.ts",
       "import": "./lib/index.js",
       "require": "./lib/index.cjs"
+    },
+    "./core": {
+      "types": "./lib/core/index.d.ts",
+      "import": "./lib/core.js",
+      "require": "./lib/core.cjs"
     }
   },
   "bin": {
@@ -62,14 +67,11 @@
   ],
   "scripts": {
     "dev": "vite --config sandbox/vite.config.ts",
-    "dev:app": "vite",
-    "build": "tsc && vite build",
-    "build:lib": "vite build --config src/vite.config.ts && tsc --emitDeclarationOnly -p tsconfig.lib.json",
+    "build:lib": "node -e \"fs.rmSync('lib',{recursive:true,force:true})\" && vite build --config src/vite.config.ts && vite build --config src/vite.config.ts --mode core && tsc --emitDeclarationOnly -p tsconfig.lib.json",
     "prepublishOnly": "npm run build:lib",
     "prepack": "node bin/stamp-skill.mjs",
     "postpack": "node bin/stamp-skill.mjs --restore",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
-    "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "node src/__tests__/e2e/repro-scroll.mjs"
@@ -80,7 +82,6 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",
-    "@tanstack/react-table": "^8.21.3",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.7",

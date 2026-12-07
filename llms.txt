@@ -8,6 +8,7 @@
 - [skills/getting-started/SKILL.md](skills/getting-started/SKILL.md): agent skill — setup, measurement rules, scrollToIndex/settle behavior, headerHeight, pitfalls, reference files by task. Print with `npx clear-virtualizer skill`, install with `npx clear-virtualizer skill install`.
 - [lib/index.d.ts](lib/index.d.ts): exact TypeScript contract of the installed version — it wins over any report or summary.
 - [CHANGELOG.md](CHANGELOG.md): release history; breaking changes require a major version.
+- [Headless core](README.md#headless-core): `import { VirtualizerEngine } from 'clear-virtualizer/core'` — the framework-free engine (measurement tree, scroll/ResizeObserver listeners, settle loop) behind the React hook; for other-framework adapters and vanilla use.
 - [Playground](https://clear-virtualize-sandbox.vercel.app/): live sandbox, click around without setup.
 - [npm](https://www.npmjs.com/package/clear-virtualizer) · [GitHub](https://github.com/AndrewBubnov/virtualize)
 

@@ -33,6 +33,28 @@ npm i clear-virtualizer
 import { useVirtualizer, type Options, type ScrollAlign, type VirtualItem } from 'clear-virtualizer';
 ```
 
+## Headless core
+
+The engine behind the hook is framework-free and shipped as a subpath:
+
+```ts
+import { VirtualizerEngine } from 'clear-virtualizer/core';
+
+const engine = new VirtualizerEngine({ count: 1000, estimateSize: () => 40 });
+engine.subscribe(() => rerender());
+engine.attach(scrollElement); // from a ref callback
+engine.connect(); // subscribe DOM listeners + ResizeObservers
+engine.setOptions({ count: 1000 }); // partial update, omitted fields keep values
+```
+
+The engine owns the measurement tree, the scroll listener, `ResizeObserver`s and
+the `scrollToIndex` settle loop; the React hook is a thin adapter over it
+(`useSyncExternalStore` + ref wiring). Lifecycle split for every adapter:
+`attach` from a ref callback, `connect`/`disconnect` from mount effects —
+`disconnect` keeps the measurement registry so a re-`connect` (React StrictMode
+remounts) resumes observing the same rows. Without a scroll element the snapshot
+is intentionally empty (`totalSize: 0`), matching SSR behavior.
+
 ## API
 
 ```ts

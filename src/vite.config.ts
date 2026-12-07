@@ -7,34 +7,45 @@ import { fileURLToPath } from 'node:url';
 // regardless of the working directory it is started from.
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-export default defineConfig({
-	plugins: [react()],
-	root: resolve(__dirname, '..'),
+// One entry per build run (`--mode core` builds the framework-free engine).
+// Single-entry builds never emit shared chunks, so every output file is
+// self-contained and stable — no content-hash chunk names to map in `exports`.
+export default defineConfig(({ mode }) => {
+	const isCore = mode === 'core';
+	const entryName = isCore ? 'core' : 'index';
 
-	build: {
-		target: 'es2020',
-		outDir: 'lib',
+	return {
+		plugins: [react()],
+		root: resolve(__dirname, '..'),
 
-		lib: {
-			entry: resolve(__dirname, 'index.ts'),
-			formats: ['es', 'cjs'],
-			fileName: format => (format === 'es' ? 'index.js' : 'index.cjs'),
+		build: {
+			target: 'es2020',
+			outDir: 'lib',
+			emptyOutDir: false,
+
+			lib: {
+				entry: {
+					[entryName]: resolve(__dirname, isCore ? 'core/index.ts' : 'index.ts'),
+				},
+				formats: ['es', 'cjs'],
+				fileName: (format, name) => (format === 'es' ? `${name}.js` : `${name}.cjs`),
+			},
+			rollupOptions: {
+				external: ['react', 'react-dom'],
+			},
+
+			minify: false,
+			sourcemap: false,
 		},
-		rollupOptions: {
-			external: ['react', 'react-dom'],
+
+		define: {
+			'process.env.NODE_ENV': '"production"',
 		},
-
-		minify: false,
-		sourcemap: false,
-	},
-
-	define: {
-		'process.env.NODE_ENV': '"production"',
-	},
-	optimizeDeps: {
-		exclude: ['react', 'react-dom'],
-	},
-	ssr: {
-		noExternal: ['react', 'react-dom'],
-	},
+		optimizeDeps: {
+			exclude: ['react', 'react-dom'],
+		},
+		ssr: {
+			noExternal: ['react', 'react-dom'],
+		},
+	};
 });

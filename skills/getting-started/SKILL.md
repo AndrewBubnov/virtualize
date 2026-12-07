@@ -96,6 +96,7 @@ On the server the hook renders an empty container (`virtualItems: []`, `scrollHe
 - Right-to-left containers are not supported: the hook assumes non-negative scroll offsets.
 - The internal offset tree keeps one `float64` per row (~8 MB per million rows).
 - Totals above 15,000,000 px are scaled down internally; positions stay consistent, but the mapping scroll position ↔ row is approximate in that regime.
+- React-only adapter. A framework-free engine ships as `clear-virtualizer/core` (`VirtualizerEngine`: measurement tree, scroll/ResizeObserver listeners, settle loop) — adapters for other frameworks do not exist yet; do not promise them.
 
 ## Scope boundaries
 

@@ -2,7 +2,13 @@
 
 All notable changes to this project are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [1.0.0] — unreleased
+## [1.1.0] — unreleased
+
+### Added
+
+- Headless core: the engine behind the hook is now framework-free and exported as a subpath — `import { VirtualizerEngine } from 'clear-virtualizer/core'`. The engine owns the measurement tree, scroll/`ResizeObserver` listeners, the rAF loops and the `scrollToIndex` settle logic; the React hook is a thin `useSyncExternalStore` adapter over it. `setOptions` is a partial update (omitted fields keep their values). Intended for adapters in other frameworks and direct (vanilla/web components) use. The root entry's public API is unchanged.
+
+## [1.0.0] — 2026-12-05
 
 First stable release. The public contract — `useVirtualizer` options and return values — is frozen: breaking changes now require a 2.0.0. The agent contract remains the package `README.md` plus `lib/index.d.ts` of the installed version.
 
