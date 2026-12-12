@@ -2,19 +2,26 @@
 
 All notable changes to this project are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [1.1.0] — unreleased
+## [1.2.0] — unreleased
 
 ### Added
 
+- `scrollOffset` and `viewportSize` in the return value — current scroll position and scroll-container size along the virtualization axis (physical px, updated every frame). Together with `totalSize` they give the remaining distance to the end (`totalSize - scrollOffset - viewportSize`) for infinite-loading triggers, without attaching an own scroll listener.
+- `scrollToIndex` now returns `Promise<void>`: it resolves when the jump settles, is cancelled by a user scroll, is superseded by a newer jump, or hits the settle timeout; out-of-range indexes resolve immediately. Awaiting it replaces fixed-timeout guessing when code must run once the target row is in place (focus, expand).
 - Agent-facing docs: `llms.txt` at the package root is now split into package-relative and repository-absolute sections, and the sandbox site serves the same file at `/llms.txt`.
 - CI workflow (`.github/workflows/ci.yml`): lint, unit tests, library build (with a committed-`lib` drift check), sandbox build, and the Playwright e2e smoke on every push and pull request.
-- Headless core: the engine behind the hook is now framework-free and exported as a subpath — `import { VirtualizerEngine } from 'clear-virtualizer/core'`. The engine owns the measurement tree, scroll/`ResizeObserver` listeners, the rAF loops and the `scrollToIndex` settle logic; the React hook is a thin `useSyncExternalStore` adapter over it. `setOptions` is a partial update (omitted fields keep their values). Intended for adapters in other frameworks and direct (vanilla/web components) use. The root entry's public API is unchanged.
 
 ### Fixed
 
 - Count changes are now linear instead of `O(count · log count)`: the tree stores leaf sizes, so measured heights carry over by copy and `estimateSize` runs only for newly appearing indices (previously it ran for every index and leaves were re-derived via prefix sums — ~160 ms at 1M rows per count change). Internal state is now two `float64` per row (~16 MB per million rows).
 - Browsers without `entry.borderBoxSize` (Safari < 15.4) now measure rows via `contentRect` instead of silently keeping estimates forever; entries carrying neither field are still ignored without throwing.
 - Peer dependencies corrected to `react`/`react-dom` `^18.0.0 || ^19.0.0`: the hook uses `useSyncExternalStore` (React 18+), so the previously declared `>=16.8.0` range never actually worked on React 16/17.
+
+## [1.1.0] — 2026-12-07
+
+### Added
+
+- Headless core: the engine behind the hook is now framework-free and exported as a subpath — `import { VirtualizerEngine } from 'clear-virtualizer/core'`. The engine owns the measurement tree, scroll/`ResizeObserver` listeners, the rAF loops and the `scrollToIndex` settle logic; the React hook is a thin `useSyncExternalStore` adapter over it. `setOptions` is a partial update (omitted fields keep their values). Intended for adapters in other frameworks and direct (vanilla/web components) use. The root entry's public API is unchanged.
 
 ## [1.0.0] — 2026-12-05
 

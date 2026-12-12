@@ -1,6 +1,6 @@
 {
   "name": "clear-virtualizer",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "A lightweight React hook for virtualized lists and tables with dynamic row heights, measured automatically",
   "type": "module",
   "main": "./lib/index.cjs",
@@ -26,6 +26,7 @@
     "lib",
     "skills",
     "README.md",
+    "llms.txt",
     "LICENSE",
     "CHANGELOG.md"
   ],
