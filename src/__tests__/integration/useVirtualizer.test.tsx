@@ -331,13 +331,13 @@ describe('useVirtualizer', () => {
 		expect(result.current.getMeasureRef(3)).not.toBe(result.current.getMeasureRef(4));
 	});
 
-	it('ignores ResizeObserver entries without borderBoxSize (older Safari)', () => {
-		let resizeCallback: ResizeObserverCallback | undefined;
+	it('falls back to contentRect when borderBoxSize is missing (older Safari)', () => {
+		const itemCallbacks: ResizeObserverCallback[] = [];
 		vi.stubGlobal(
 			'ResizeObserver',
 			class {
 				constructor(cb: ResizeObserverCallback) {
-					resizeCallback = cb;
+					itemCallbacks.push(cb);
 				}
 				observe = vi.fn();
 				disconnect = vi.fn();
@@ -345,15 +345,35 @@ describe('useVirtualizer', () => {
 			}
 		);
 
-		const { result } = setup(5, { estimateSize: () => 40 });
+		const el = createScrollElement(200);
+		const { result } = renderHook(() => useVirtualizer({ count: 5, estimateSize: () => 40, overscan: 0 }));
 
+		act(() => {
+			result.current.scrollRef(el);
+		});
+		// Measure row 0 (callbacks[0] is the container observer).
+		const rowEl = document.createElement('div');
+		act(() => {
+			result.current.getMeasureRef(0)(rowEl);
+		});
+
+		// An entry with neither borderBoxSize nor contentRect must not throw
+		// inside the observer, and leaves the estimate intact.
 		expect(() => {
 			act(() => {
-				resizeCallback!([{} as unknown as ResizeObserverEntry], {} as ResizeObserver);
+				itemCallbacks[1]([{} as unknown as ResizeObserverEntry], {} as ResizeObserver);
 			});
 		}).not.toThrow();
-		// No measurement was reported: the estimate stays intact.
 		expect(result.current.scrollHeight).toBe(5 * ROW_HEIGHT);
+
+		// Older Safari (< 15.4) has no borderBoxSize: contentRect carries the size instead.
+		act(() => {
+			itemCallbacks[1](
+				[{ contentRect: { width: 0, height: 100 } } as unknown as ResizeObserverEntry],
+				{} as ResizeObserver
+			);
+		});
+		expect(result.current.scrollHeight).toBe(100 + 4 * ROW_HEIGHT);
 
 		vi.unstubAllGlobals();
 	});

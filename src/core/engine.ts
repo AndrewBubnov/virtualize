@@ -269,10 +269,15 @@ export class VirtualizerEngine {
 	private freshObserve(index: number, element: HTMLElement) {
 		if (typeof ResizeObserver === 'undefined') return;
 		const observer = new ResizeObserver(([entry]) => {
-			// borderBoxSize is missing on older Safari (< 15.4): do not throw inside the observer.
+			// borderBoxSize is missing on older Safari (< 15.4): fall back to
+			// contentRect instead of never measuring those rows (contentRect
+			// excludes padding/border, so it can slightly understate a padded
+			// row there — still far closer than the raw estimate).
 			const box = entry?.borderBoxSize?.[0];
 			// Vertical items are measured by block size (height), horizontal ones by inline size (width).
-			const measuredSize = this.horizontal ? box?.inlineSize : box?.blockSize;
+			const measuredSize = this.horizontal
+				? (box?.inlineSize ?? entry?.contentRect?.width)
+				: (box?.blockSize ?? entry?.contentRect?.height);
 			if (measuredSize == null || !this.tree) return;
 
 			const tree = this.tree;

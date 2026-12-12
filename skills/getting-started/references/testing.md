@@ -41,7 +41,7 @@ callbacks[callbacks.length - 1](
 Notes:
 
 - The first observer created is the **container** observer (after `scrollRef(el)`); item observers appear as row refs attach.
-- Entries without `borderBoxSize` (older Safari) are ignored safely — fire `[{ borderBoxSize: [{ inlineSize: w, blockSize: h }] }]` to cover both axes at once.
+- Entries without `borderBoxSize` (older Safari < 15.4) fall back to `contentRect` (`height`/`width`); entries with neither field are ignored safely — fire `[{ borderBoxSize: [{ inlineSize: w, blockSize: h }] }]` to cover both axes at once.
 - A sub-pixel change (< 0.5px) is ignored by design; report different sizes.
 
 ## Set up the scroll element
