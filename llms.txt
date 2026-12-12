@@ -4,11 +4,23 @@
 
 ## Docs
 
+### In this package
+
+Paths below are relative to the installed package root:
+
 - [README.md](README.md): full API reference, list and table examples (incl. @tanstack/react-table with expandable rows), scrollToIndex semantics, SSR notes, limitations.
 - [skills/getting-started/SKILL.md](skills/getting-started/SKILL.md): agent skill — setup, measurement rules, scrollToIndex/settle behavior, headerHeight, pitfalls, reference files by task. Print with `npx clear-virtualizer skill`, install with `npx clear-virtualizer skill install`.
 - [lib/index.d.ts](lib/index.d.ts): exact TypeScript contract of the installed version — it wins over any report or summary.
 - [CHANGELOG.md](CHANGELOG.md): release history; breaking changes require a major version.
 - [Headless core](README.md#headless-core): `import { VirtualizerEngine } from 'clear-virtualizer/core'` — the framework-free engine (measurement tree, scroll/ResizeObserver listeners, settle loop) behind the React hook; for other-framework adapters and vanilla use.
+
+### In the repository
+
+Absolute URLs — valid from anywhere, but describe the master branch, not your installed version:
+
+- [Source](https://github.com/AndrewBubnov/virtualize/tree/master/src): engine, hook, and utilities (the `src/` tree is not shipped).
+- [Sandbox](https://github.com/AndrewBubnov/virtualize/tree/master/sandbox): demo app behind the live playground (vertical, horizontal, and table pages).
+- [Tests](https://github.com/AndrewBubnov/virtualize/tree/master/src/__tests__): unit/integration suites and Playwright e2e probes; the pre-push hook runs the smoke scenario from this directory.
 - [Playground](https://clear-virtualize-sandbox.vercel.app/): live sandbox, click around without setup.
 - [npm](https://www.npmjs.com/package/clear-virtualizer) · [GitHub](https://github.com/AndrewBubnov/virtualize)
 

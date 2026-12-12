@@ -1,0 +1,55 @@
+# clear-virtualizer
+
+> A lightweight React hook (`useVirtualizer`) for vertical and horizontal virtualized lists and tables with dynamic row heights, measured automatically via `ResizeObserver`. No manual measuring, no fixed row heights; works for an unlimited number of rows. ESM + CJS, React 18 or 19, no runtime dependencies.
+
+## Docs
+
+### In this package
+
+Paths below are relative to the installed package root:
+
+- [README.md](README.md): full API reference, list and table examples (incl. @tanstack/react-table with expandable rows), scrollToIndex semantics, SSR notes, limitations.
+- [skills/getting-started/SKILL.md](skills/getting-started/SKILL.md): agent skill — setup, measurement rules, scrollToIndex/settle behavior, headerHeight, pitfalls, reference files by task. Print with `npx clear-virtualizer skill`, install with `npx clear-virtualizer skill install`.
+- [lib/index.d.ts](lib/index.d.ts): exact TypeScript contract of the installed version — it wins over any report or summary.
+- [CHANGELOG.md](CHANGELOG.md): release history; breaking changes require a major version.
+- [Headless core](README.md#headless-core): `import { VirtualizerEngine } from 'clear-virtualizer/core'` — the framework-free engine (measurement tree, scroll/ResizeObserver listeners, settle loop) behind the React hook; for other-framework adapters and vanilla use.
+
+### In the repository
+
+Absolute URLs — valid from anywhere, but describe the master branch, not your installed version:
+
+- [Source](https://github.com/AndrewBubnov/virtualize/tree/master/src): engine, hook, and utilities (the `src/` tree is not shipped).
+- [Sandbox](https://github.com/AndrewBubnov/virtualize/tree/master/sandbox): demo app behind the live playground (vertical, horizontal, and table pages).
+- [Tests](https://github.com/AndrewBubnov/virtualize/tree/master/src/__tests__): unit/integration suites and Playwright e2e probes; the pre-push hook runs the smoke scenario from this directory.
+- [Playground](https://clear-virtualize-sandbox.vercel.app/): live sandbox, click around without setup.
+- [npm](https://www.npmjs.com/package/clear-virtualizer) · [GitHub](https://github.com/AndrewBubnov/virtualize)
+
+## Quick start
+
+```sh
+npm i clear-virtualizer
+```
+
+```tsx
+const { virtualItems, scrollHeight, scrollRef, getMeasureRef, scrollToIndex } = useVirtualizer({
+	count: 100000,
+	estimateSize: () => 44, // average row height; real heights are measured automatically
+	overscan: 10,           // rows rendered above/below the viewport, default 3
+	headerHeight: 0,        // sticky header height excluded from the visible window
+});
+```
+
+Attach `scrollRef` to the scroll container (`overflow: auto`), put `scrollHeight` on an inner `position: relative` spacer, render `virtualItems` absolutely positioned with `transform: translateY(item.start)` and attach `getMeasureRef(item.index)` to each row. Never set a fixed height on rows.
+
+## Key behaviors
+
+- Dynamic heights: rows measured via `ResizeObserver`, works with expandable rows and content that resizes.
+- Horizontal axis: `axis: 'horizontal'` virtualizes columns (widths measured, `scrollLeft`, spacer `width: totalSize`, `translateX`); `totalSize` is the axis-agnostic total (`scrollHeight` is a legacy alias). `headerHeight` is vertical-only; 2D grids combine two hook instances.
+- Dynamic `count`: appending, streaming and filtering are supported — measured heights persist across count changes (kept by index; `estimateSize` is called only for new indices). After a filter/reorder expect one or two frames of stale heights per index; prefer stable item keys over `key={item.index}` when data mutates.
+- `scrollToIndex(index, { align: 'start' | 'center' | 'end' })`: jumps to the estimated position, measures rows around the target, and settles over the following frames; a user scroll cancels the settle. An index outside `[0, count)` is a silent no-op.
+- SSR-safe: server render outputs an empty container (`virtualItems: []`, `scrollHeight: 0`), hydration-safe deterministic HTML.
+- Limitations: `headerHeight` vertical-only, no sticky columns, 2D grids need two hook instances; RTL works on the vertical axis but not the horizontal one (non-negative `scrollLeft` assumed); switching `axis` at runtime resets measurements; ~16 bytes per row of internal state (`float64` leaf sizes plus the offset tree).
+
+## Notes for agents
+
+If the shipped skill was not picked up, the contract is the package `README.md` plus the `lib/index.d.ts` of the installed version — they win over any report or summary, and automation claims ("this hook invalidates X") are verified there, not assumed.

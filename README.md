@@ -13,7 +13,7 @@ npx clear-virtualizer skill           # print SKILL.md (stamped with the package
 npx clear-virtualizer skill install   # copy it to .claude/skills/clear-virtualizer/ (--to <dir> for other agents)
 ```
 
-If the skill was not picked up, the agent contract is this README plus the `lib/index.d.ts` of the installed version — they win over any report or summary, and automation claims ("this hook invalidates X") are verified there, not assumed. The fastest traps:
+The package root also ships `llms.txt` — a one-page map of this README, the skill, and the type contract, for agents working inside `node_modules` (the sandbox site serves the same file at `/llms.txt`). If the skill was not picked up, the agent contract is this README plus the `lib/index.d.ts` of the installed version — they win over any report or summary, and automation claims ("this hook invalidates X") are verified there, not assumed. The fastest traps:
 
 -   **A fixed `height` on rows** breaks auto-measurement — let rows size naturally.
 -   **Wrong positioning**: rows must be absolutely positioned inside a `position: relative` spacer of `height: scrollHeight` and moved with `transform: translateY(item.start)`, not `top`/margins.

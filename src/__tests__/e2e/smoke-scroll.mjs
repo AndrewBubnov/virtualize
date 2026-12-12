@@ -48,6 +48,8 @@ try {
 		});
 
 	const initial = await measure();
+	const llms = await page.request.get(`${BASE}llms.txt`);
+	check('site serves llms.txt', llms.ok() && (await llms.text()).includes('# clear-virtualizer'));
 	check('scroller found', initial !== null);
 	if (initial) {
 		check('initial window starts at row 0', initial.renderedFirst === 0, `first=${initial.renderedFirst}`);
