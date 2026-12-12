@@ -234,29 +234,25 @@
 
 .sandbox-nav {
 	display: flex;
-	gap: 8px;
+	gap: 40px;
 	flex-wrap: wrap;
 }
 
 .sandbox-nav a {
 	padding: 6px 16px;
-	border: 1px solid var(--cv-border);
 	border-radius: 6px;
 	text-decoration: none;
 	color: inherit;
 	font-weight: 500;
-	background: var(--cv-surface);
 }
 
 .sandbox-nav a:hover {
-	border-color: var(--cv-accent-border);
 	color: var(--cv-accent);
 }
 
 .sandbox-nav a.active-link {
 	color: var(--cv-accent);
 	background: var(--cv-accent-bg);
-	border-color: var(--cv-accent-border);
 }
 
 .sandbox-nav a.pending-link {
@@ -289,12 +285,12 @@
 	align-items: center;
 	justify-content: center;
 	padding: 5px 7px;
-	border: 1px solid var(--cv-border);
+	border: none;
 	border-radius: 6px;
 	text-decoration: none;
 	color: inherit;
 	font-weight: 500;
-	background: var(--cv-surface);
+	background: transparent;
 	cursor: pointer;
 }
 
