@@ -1,4 +1,5 @@
 import { Router, Link, createRouter } from 'clear-react-router';
+import { ThemeToggle } from './ThemeToggle';
 import { VerticalPage } from './pages/VerticalPage';
 import { HorizontalPage } from './pages/HorizontalPage';
 import { TablePage } from './pages/TablePage';
@@ -26,6 +27,7 @@ const App = () => (
 				<Link to="/">Vertical</Link>
 				<Link to="/horizontal">Horizontal</Link>
 				<Link to="/table">Table</Link>
+				<ThemeToggle />
 			</nav>
 		</header>
 		<p>

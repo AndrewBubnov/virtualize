@@ -50,6 +50,15 @@ try {
 	const initial = await measure();
 	const llms = await page.request.get(`${BASE}llms.txt`);
 	check('site serves llms.txt', llms.ok() && (await llms.text()).includes('# clear-virtualizer'));
+
+	const themeButton = page.getByRole('button', { name: /theme/ });
+	await themeButton.waitFor({ timeout: 15000 });
+	const themeBefore = await page.evaluate(() => document.documentElement.dataset.theme);
+	await themeButton.click();
+	await page.waitForFunction(prev => document.documentElement.dataset.theme !== prev, themeBefore, { timeout: 5000 });
+	const themeAfter = await page.evaluate(() => document.documentElement.dataset.theme);
+	check('theme toggle flips data-theme', themeAfter === 'dark' || themeAfter === 'light', `${themeBefore} -> ${themeAfter}`);
+	await themeButton.click(); // restore for the rest of the scenario
 	check('scroller found', initial !== null);
 	if (initial) {
 		check('initial window starts at row 0', initial.renderedFirst === 0, `first=${initial.renderedFirst}`);
