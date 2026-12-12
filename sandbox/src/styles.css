@@ -303,14 +303,10 @@
 	color: var(--cv-accent);
 }
 
-/* Dark theme: applied pre-paint via data-theme on <html> (see index.html). */
+/* Dark theme: applied pre-paint via data-theme on <html> (see index.html).
+   The custom properties must be redefined on .sandbox-page itself: its
+   light-theme declarations would otherwise win over inherited :root values. */
 :root[data-theme='dark'] {
-	--cv-accent: #9aa3ff;
-	--cv-accent-bg: rgba(129, 140, 248, 0.2);
-	--cv-accent-border: rgba(129, 140, 248, 0.5);
-	--cv-border: rgba(255, 255, 255, 0.14);
-	--cv-surface: rgba(255, 255, 255, 0.06);
-	--cv-surface-strong: rgba(24, 24, 27, 0.88);
 	color-scheme: dark;
 }
 
@@ -319,6 +315,12 @@
 }
 
 :root[data-theme='dark'] .sandbox-page {
+	--cv-accent: #9aa3ff;
+	--cv-accent-bg: rgba(129, 140, 248, 0.2);
+	--cv-accent-border: rgba(129, 140, 248, 0.5);
+	--cv-border: rgba(255, 255, 255, 0.14);
+	--cv-surface: rgba(255, 255, 255, 0.06);
+	--cv-surface-strong: rgba(24, 24, 27, 0.88);
 	color: #e6e6e6;
 }
 
