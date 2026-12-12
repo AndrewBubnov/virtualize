@@ -1,0 +1,13 @@
+#!/bin/sh
+# Pre-push e2e smoke: runs on every branch (hooks are branch-agnostic).
+# Installed via `npm install` (the "prepare" script sets core.hooksPath),
+# or manually: git config core.hooksPath .githooks
+# Emergency bypass: git push --no-verify
+
+set -e
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+echo "[pre-push] running e2e smoke (build sandbox + browser check)..."
+node src/__tests__/e2e/run-smoke.mjs
