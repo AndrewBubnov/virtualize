@@ -113,8 +113,10 @@
 	background: #e9e9e9;
 }
 
-.goto-status {
-	align-self: center;
+.goto-status-wrap {
+	display: flex;
+	align-items: center;
+	gap: 10px;
 	font-size: 13px;
 	color: #555;
 }

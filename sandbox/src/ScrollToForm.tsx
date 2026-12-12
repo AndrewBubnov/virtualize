@@ -48,12 +48,10 @@ export const ScrollToForm = ({ count, onJump, label = 'Go to row' }: ScrollToFor
 					<option value="end">end</option>
 				</select>
 			</label>
-			<button type="submit">Scroll</button>
-			{status && (
-				<span className="goto-status" aria-live="polite">
-					{status}
-				</span>
-			)}
+			<div className="goto-status-wrap">
+				<button type="submit">Scroll</button>
+				{status && <span aria-live="polite">{status}</span>}
+			</div>
 		</form>
 	);
 };

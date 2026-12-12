@@ -81,8 +81,8 @@ try {
 	);
 
 	const after = await measure();
-	await page.locator('.goto-status').filter({ hasText: 'Jump finished' }).waitFor({ timeout: 15000 });
-	const statusText = await page.locator('.goto-status').innerText();
+	await page.locator('.goto-status-wrap span').filter({ hasText: 'Jump finished' }).waitFor({ timeout: 15000 });
+	const statusText = await page.locator('.goto-status-wrap span').innerText();
 	check('jump promise status shown', statusText.includes('Jump finished'), statusText);
 	check('scroller still found after jump', after !== null);
 	if (after) {
