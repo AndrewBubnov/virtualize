@@ -1,4 +1,5 @@
 [![npm version](https://img.shields.io/npm/v/clear-virtualizer.svg)](https://www.npmjs.com/package/clear-virtualizer)
+[![CI](https://github.com/AndrewBubnov/virtualize/actions/workflows/ci.yml/badge.svg)](https://github.com/AndrewBubnov/virtualize/actions/workflows/ci.yml)
 
 # clear-virtualizer
 

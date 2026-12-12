@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            sandbox/package-lock.json
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Install sandbox dependencies
+        run: npm ci --prefix sandbox
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build library
+        run: npm run build:lib
+
+      - name: Check committed lib is up to date
+        run: git diff --exit-code -- lib
+
+      - name: Build sandbox
+        run: npm run build --prefix sandbox
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E smoke
+        run: npm run test:e2e

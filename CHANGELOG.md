@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Added
 
 - Agent-facing docs: `llms.txt` at the package root is now split into package-relative and repository-absolute sections, and the sandbox site serves the same file at `/llms.txt`.
+- CI workflow (`.github/workflows/ci.yml`): lint, unit tests, library build (with a committed-`lib` drift check), sandbox build, and the Playwright e2e smoke on every push and pull request.
 - Headless core: the engine behind the hook is now framework-free and exported as a subpath — `import { VirtualizerEngine } from 'clear-virtualizer/core'`. The engine owns the measurement tree, scroll/`ResizeObserver` listeners, the rAF loops and the `scrollToIndex` settle logic; the React hook is a thin `useSyncExternalStore` adapter over it. `setOptions` is a partial update (omitted fields keep their values). Intended for adapters in other frameworks and direct (vanilla/web components) use. The root entry's public API is unchanged.
 
 ### Fixed
