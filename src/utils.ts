@@ -17,6 +17,12 @@ export const getFenwickTree = (count: number, estimateSize?: (index: number) => 
 	return new FenwickTree(sizes);
 };
 
+/** Resize a tree to a new count, preserving measured sizes for the
+ * overlapping range: `estimateSize` runs only for indices that did not
+ * exist before. O(count) — an array copy plus the BIT build. */
+export const resizeFenwickTree = (tree: FenwickTree, count: number, estimateSize?: (index: number) => number) =>
+	tree.withCount(count, i => estimateSize?.(i) || DEFAULT_SIZE);
+
 export const classifySettleScroll = (
 	scrollOffset: number,
 	targetScrollOffset: number,

@@ -5,6 +5,7 @@ import {
 	getFenwickTree,
 	getScale,
 	getViewportRange,
+	resizeFenwickTree,
 } from '../utils';
 import {
 	DEFAULT_OVERSCAN,
@@ -182,18 +183,11 @@ export class VirtualizerEngine {
 			this.itemObservers.forEach(entry => entry.observer.disconnect());
 			this.itemObservers.clear();
 		} else if (this.count !== count) {
-			const prevTree = this.tree;
-			const prevCount = this.count;
-			const nextTree = getFenwickTree(count, estimateSize);
-			if (prevCount > 0) {
-				const keep = Math.min(prevCount, count);
-				for (let i = 0; i < keep; i++) {
-					const delta =
-						prevTree.prefixSum(i + 1) - prevTree.prefixSum(i) - (nextTree.prefixSum(i + 1) - nextTree.prefixSum(i));
-					if (delta !== 0) nextTree.update(i, delta);
-				}
-			}
-			this.tree = nextTree;
+			// Leaf sizes are stored in the tree, so the overlapping range
+			// carries over by copy; estimateSize fills only new indices.
+			// (Re-deriving leaves via prefix sums made this O(n log n) and
+			// re-estimated every row on each count change.)
+			this.tree = resizeFenwickTree(this.tree, count, estimateSize);
 		}
 
 		this.count = count;

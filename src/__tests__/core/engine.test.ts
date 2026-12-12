@@ -40,6 +40,27 @@ describe('VirtualizerEngine (headless)', () => {
 		expect(treeOf(engine).total()).toBe(760);
 	});
 
+	it('calls estimateSize only for new indices when count changes', () => {
+		const calls: number[] = [];
+		const estimateSize = (i: number) => {
+			calls.push(i);
+			return 20;
+		};
+		const engine = new VirtualizerEngine({ count: 5, estimateSize });
+		expect(calls).toEqual([0, 1, 2, 3, 4]);
+
+		calls.length = 0;
+		engine.setOptions({ count: 8 });
+		expect(calls).toEqual([5, 6, 7]);
+
+		calls.length = 0;
+		engine.setOptions({ count: 3 });
+		expect(calls).toEqual([]);
+
+		engine.setOptions({ count: 6 });
+		expect(calls).toEqual([3, 4, 5]);
+	});
+
 	it('resets measurements on an axis switch', () => {
 		const engine = new VirtualizerEngine({ count: 10, estimateSize: () => 20 });
 		treeOf(engine).update(0, 600);
