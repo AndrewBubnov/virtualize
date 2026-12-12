@@ -19,7 +19,7 @@ export const HorizontalPage = () => {
 	const [count, setCount] = useState(HORIZONTAL_DEFAULT);
 	const effectiveCount = Math.min(count, horizontalMax);
 
-	const { virtualItems, totalSize, scrollRef, getMeasureRef, scrollToIndex } = useVirtualizer({
+	const { virtualItems, totalSize, scrollOffset, viewportSize, scrollRef, getMeasureRef, scrollToIndex } = useVirtualizer({
 		count: effectiveCount,
 		estimateSize: () => 260,
 		overscan: 5,
@@ -66,6 +66,10 @@ export const HorizontalPage = () => {
 						</div>
 					))}
 				</div>
+			</div>
+			<div className="scroll-readout">
+				scrollOffset: {Math.round(scrollOffset)}px · viewport: {viewportSize}px · to end:{' '}
+				{Math.max(0, Math.round(totalSize - scrollOffset - viewportSize))}px
 			</div>
 			<ScrollToForm
 				label="Go to column"

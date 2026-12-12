@@ -3,21 +3,27 @@ import type { ScrollAlign } from 'clear-virtualizer';
 
 type ScrollToFormProps = {
 	count: number;
-	onJump: (index: number, align: ScrollAlign) => void;
+	onJump: (index: number, align: ScrollAlign) => Promise<void>;
 	label?: string;
 };
 
 export const ScrollToForm = ({ count, onJump, label = 'Go to row' }: ScrollToFormProps) => {
 	const [raw, setRaw] = useState('');
 	const [align, setAlign] = useState<ScrollAlign>('start');
+	const [status, setStatus] = useState<string | null>(null);
 
-	const submit = (event: React.FormEvent) => {
+	const submit = async (event: React.FormEvent) => {
 		event.preventDefault();
 		const parsed = Number.parseInt(raw, 10);
 		if (Number.isNaN(parsed)) return;
 		// Human-friendly 1-based row number → 0-based index, clamped into range.
 		const index = Math.min(Math.max(parsed - 1, 0), Math.max(count - 1, 0));
-		onJump(index, align);
+		const startedAt = performance.now();
+		setStatus(`Jumping to ${label.toLowerCase()} ${parsed}…`);
+		// The promise resolves once the jump has settled (or was cancelled /
+		// superseded) — exactly when the target row is in place.
+		await onJump(index, align);
+		setStatus(`Jump finished in ${Math.round(performance.now() - startedAt)} ms`);
 	};
 
 	return (
@@ -43,6 +49,11 @@ export const ScrollToForm = ({ count, onJump, label = 'Go to row' }: ScrollToFor
 				</select>
 			</label>
 			<button type="submit">Scroll</button>
+			{status && (
+				<span className="goto-status" aria-live="polite">
+					{status}
+				</span>
+			)}
 		</form>
 	);
 };
