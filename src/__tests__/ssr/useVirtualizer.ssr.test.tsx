@@ -6,7 +6,7 @@ import { renderToString } from 'react-dom/server';
 import { useVirtualizer } from '../../hooks/useVirtualizer';
 
 function Probe({ count }: { count: number }) {
-	const { virtualItems, scrollHeight, scrollRef, getMeasureRef, scrollToIndex } = useVirtualizer({
+	const { virtualItems, scrollHeight, scrollOffset, viewportSize, scrollRef, getMeasureRef, scrollToIndex } = useVirtualizer({
 		count,
 		estimateSize: () => 40,
 	});
@@ -14,6 +14,8 @@ function Probe({ count }: { count: number }) {
 		<div
 			ref={scrollRef}
 			data-scroll-height={scrollHeight}
+			data-scroll-offset={scrollOffset}
+			data-viewport-size={viewportSize}
 			data-item-count={virtualItems.length}
 			data-has-measure-ref={typeof getMeasureRef}
 			data-has-scroll-to-index={typeof scrollToIndex}
@@ -31,6 +33,8 @@ describe('useVirtualizer SSR', () => {
 		}).not.toThrow();
 
 		expect(html).toContain('data-scroll-height="0"');
+		expect(html).toContain('data-scroll-offset="0"');
+		expect(html).toContain('data-viewport-size="0"');
 		expect(html).toContain('data-item-count="0"');
 	});
 

@@ -38,6 +38,13 @@ export type VirtualizerSnapshot = {
 	virtualItems: VirtualItem[];
 	scrollHeight: number;
 	totalSize: number;
+	/** Current scroll position along the axis, in the same physical
+	 * (scaled) coordinates as `VirtualItem.start`. During a
+	 * `scrollToIndex` settle this is the target offset being settled to. */
+	scrollOffset: number;
+	/** Scroll container size along the axis (`clientHeight` or
+	 * `clientWidth`), in physical px. */
+	viewportSize: number;
 };
 
 type PendingTarget = {
@@ -83,6 +90,7 @@ export class VirtualizerEngine {
 	private scrollOffset = 0;
 	private forcedRange: { start: number; end: number } | null = null;
 	private pendingTarget: PendingTarget | null = null;
+	private settleResolve: (() => void) | null = null;
 
 	private element: HTMLElement | null = null;
 	private scrollRaf: number | null = null;
@@ -99,7 +107,7 @@ export class VirtualizerEngine {
 	private listeners = new Set<() => void>();
 	private version = 0;
 	private builtVersion = -1;
-	private snapshot: VirtualizerSnapshot = { virtualItems: [], scrollHeight: 0, totalSize: 0 };
+	private snapshot: VirtualizerSnapshot = { virtualItems: [], scrollHeight: 0, totalSize: 0, scrollOffset: 0, viewportSize: 0 };
 
 	constructor(options: EngineOptions) {
 		this.count = options.count;
@@ -229,6 +237,10 @@ export class VirtualizerEngine {
 			}
 			this.freshObserve(index, element);
 		}
+
+		// A settle interrupted by disconnect() (e.g. a StrictMode remount)
+		// resumes here instead of stalling with no tick scheduled.
+		if (this.pendingTarget) this.scheduleTick();
 	}
 
 	/** Unsubscribe from the DOM. Registered items stay in the registry so a
@@ -238,6 +250,8 @@ export class VirtualizerEngine {
 		if (this.tickRaf !== null) cancelAnimationFrame(this.tickRaf);
 		this.scrollRaf = null;
 		this.tickRaf = null;
+		// Unblock anyone awaiting an in-flight jump: disconnect cancels it.
+		this.resolveSettle();
 		const el = this.element;
 		el?.removeEventListener('scroll', this.handleScroll);
 		this.containerObserver?.disconnect();
@@ -304,13 +318,25 @@ export class VirtualizerEngine {
 		}
 	}
 
-	/** Imperative scroll to an item. Out-of-range indexes are a silent no-op. */
-	scrollToIndex(index: number, options?: { align?: ScrollAlign }) {
-		if (index < 0 || index >= this.count) return;
-		this.jumpToIndex(index, options?.align ?? 'start');
+	/** Imperative scroll to an item. Out-of-range indexes are a silent no-op.
+	 * The returned promise resolves when the jump settles — including when a
+	 * user scroll cancels it, a newer jump supersedes it, the settle times
+	 * out, or the engine disconnects mid-jump — so awaiting it never hangs.
+	 * Out-of-range indexes and jumps with no scroll element attached resolve
+	 * immediately. */
+	scrollToIndex(index: number, options?: { align?: ScrollAlign }): Promise<void> {
+		if (index < 0 || index >= this.count) return Promise.resolve();
+		if (!this.element) return Promise.resolve();
+		return this.jumpToIndex(index, options?.align ?? 'start');
 	}
 
-	private jumpToIndex(index: number, align: ScrollAlign) {
+	private resolveSettle() {
+		const resolve = this.settleResolve;
+		this.settleResolve = null;
+		resolve?.();
+	}
+
+	private jumpToIndex(index: number, align: ScrollAlign): Promise<void> {
 		if (this.scrollRaf !== null) {
 			cancelAnimationFrame(this.scrollRaf);
 			this.scrollRaf = null;
@@ -321,6 +347,11 @@ export class VirtualizerEngine {
 		}
 		this.settleFrames = 0;
 		this.quietFrames = 0;
+		// A newer jump supersedes the previous one: unblock its awaiter.
+		this.resolveSettle();
+		const settled = new Promise<void>(resolve => {
+			this.settleResolve = resolve;
+		});
 		this.pendingTarget = { index, align };
 		this.versionAtJump = this.treeVersion;
 		const rangeStart = Math.max(index - SETTLE_WINDOW, 0);
@@ -328,6 +359,7 @@ export class VirtualizerEngine {
 		this.forcedRange = { start: rangeStart, end: rangeEnd };
 		this.notify();
 		this.scheduleTick();
+		return settled;
 	}
 
 	private releaseSettle(scrollOffset: number) {
@@ -339,6 +371,7 @@ export class VirtualizerEngine {
 		this.forcedRange = null;
 		this.scrollOffset = scrollOffset;
 		this.notify();
+		this.resolveSettle();
 	}
 
 	private scheduleTick() {
@@ -348,7 +381,10 @@ export class VirtualizerEngine {
 			const el = this.element;
 			const tree = this.tree;
 			const pending = this.pendingTarget;
-			if (!el || !tree || !pending) return;
+			if (!el || !tree || !pending) {
+				this.resolveSettle();
+				return;
+			}
 
 			this.settleFrames += 1;
 			if (this.settleFrames > SETTLE_MAX_FRAMES) {
@@ -453,7 +489,7 @@ export class VirtualizerEngine {
 		const el = this.element;
 		const tree = this.tree;
 		const count = this.count;
-		if (!el || count === 0 || !tree) return { virtualItems: [], scrollHeight: 0, totalSize: 0 };
+		if (!el || count === 0 || !tree) return { virtualItems: [], scrollHeight: 0, totalSize: 0, scrollOffset: 0, viewportSize: 0 };
 
 		const containerSize = containerSizeOf(el, this.horizontal);
 		const logicalTotal = tree.total();
@@ -464,6 +500,7 @@ export class VirtualizerEngine {
 
 		const pendingTarget = this.pendingTarget;
 		let logicalScrollOffset: number;
+		let effectiveScrollOffset: number;
 
 		if (pendingTarget !== null) {
 			const { targetScrollOffset, logicalScrollOffset: targetLogicalOffset } = computeTargetScrollOffset(
@@ -476,12 +513,14 @@ export class VirtualizerEngine {
 				this.headerOffset
 			);
 			logicalScrollOffset = targetLogicalOffset;
+			effectiveScrollOffset = targetScrollOffset;
 
 			if (Math.abs(scrollOffsetOf(el, this.horizontal) - targetScrollOffset) > SCROLL_CONVERGED_THRESHOLD) {
 				writeScrollOffset(el, targetScrollOffset, this.horizontal);
 			}
 		} else {
 			logicalScrollOffset = (physicalScrollOffset + this.headerOffset) / scale;
+			effectiveScrollOffset = physicalScrollOffset;
 		}
 
 		let startIndex: number;
@@ -516,6 +555,6 @@ export class VirtualizerEngine {
 			offset += size;
 		}
 
-		return { virtualItems, scrollHeight: physicalTotal, totalSize: physicalTotal };
+		return { virtualItems, scrollHeight: physicalTotal, totalSize: physicalTotal, scrollOffset: effectiveScrollOffset, viewportSize: containerSize };
 	}
 }

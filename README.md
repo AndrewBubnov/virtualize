@@ -79,9 +79,11 @@ const { virtualItems, scrollHeight, scrollRef, getMeasureRef, scrollToIndex } = 
 | `virtualItems`  | `VirtualItem[]`                                              | Rows to render: `{ index, start, size, end }` (px) |
 | `totalSize`     | `number`                                                     | Total size along the virtualization axis: height for `'vertical'`, width for `'horizontal'` |
 | `scrollHeight`  | `number`                                                     | Legacy alias of `totalSize` (kept for backward compatibility) |
+| `scrollOffset`  | `number`                                                     | Current scroll position along the axis, in the same physical coordinates as `item.start` (during a `scrollToIndex` settle: the target offset) |
+| `viewportSize`  | `number`                                                     | Scroll container size along the axis (`clientHeight`/`clientWidth`), in px |
 | `scrollRef`     | `(el: HTMLElement \| null) => void`                          | Callback ref — attach to the scroll container      |
 | `getMeasureRef` | `(index: number) => (el: HTMLElement \| null) => void`       | Attach the returned ref to each row for measuring  |
-| `scrollToIndex` | `(index: number, options?: { align?: ScrollAlign }) => void` | Scroll to a row                                    |
+| `scrollToIndex` | `(index: number, options?: { align?: ScrollAlign }) => Promise<void>` | Scroll to a row; the promise resolves when the jump settles, is cancelled by a user scroll, is superseded by a newer jump, or times out (out-of-range indexes resolve immediately) |
 
 Do not set a fixed `height` on rows — let them size naturally so `getMeasureRef` measures the real height. Position rows with `transform: translateY(...)`. On the horizontal axis mirror everything: no fixed `width` on columns, `transform: translateX(...)`, spacer `width: totalSize`.
 
@@ -308,6 +310,10 @@ scrollToIndex(34567, { align: 'end' });
 | `end`    | At the bottom of the viewport        |
 
 If the row is far away and its neighbors were never measured, the hook first jumps to the estimated position, measures the rows around the target, and corrects the position. A manual scroll during that correction cancels it and hands control back to the user. An index outside `[0, count)` is a silent no-op (no error, no clamping) — clamp it yourself if you need clamping semantics.
+
+`scrollToIndex` returns a promise that resolves when the jump finishes settling, is cancelled by a user scroll, is superseded by a newer `scrollToIndex` call, or hits the settle timeout — it never rejects and never hangs, so `await scrollToIndex(i)` is a safe way to run code (focus, expand, measure) once the target row is actually in place. Out-of-range indexes resolve immediately.
+
+The returned `scrollOffset` and `viewportSize` track the scroll position every frame, so end-of-list detection for infinite loading needs no extra scroll listener: `totalSize - scrollOffset - viewportSize` is the remaining distance along the axis.
 
 ## estimateSize
 

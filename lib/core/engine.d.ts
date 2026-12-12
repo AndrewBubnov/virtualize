@@ -18,6 +18,13 @@ export type VirtualizerSnapshot = {
     virtualItems: VirtualItem[];
     scrollHeight: number;
     totalSize: number;
+    /** Current scroll position along the axis, in the same physical
+     * (scaled) coordinates as `VirtualItem.start`. During a
+     * `scrollToIndex` settle this is the target offset being settled to. */
+    scrollOffset: number;
+    /** Scroll container size along the axis (`clientHeight` or
+     * `clientWidth`), in physical px. */
+    viewportSize: number;
 };
 /**
  * Framework-free virtualization engine: owns the measurement tree, the DOM
@@ -48,6 +55,7 @@ export declare class VirtualizerEngine {
     private scrollOffset;
     private forcedRange;
     private pendingTarget;
+    private settleResolve;
     private element;
     private scrollRaf;
     private tickRaf;
@@ -104,10 +112,16 @@ export declare class VirtualizerEngine {
      * previous one. */
     private freshObserve;
     releaseItem(index: number): void;
-    /** Imperative scroll to an item. Out-of-range indexes are a silent no-op. */
+    /** Imperative scroll to an item. Out-of-range indexes are a silent no-op.
+     * The returned promise resolves when the jump settles — including when a
+     * user scroll cancels it, a newer jump supersedes it, the settle times
+     * out, or the engine disconnects mid-jump — so awaiting it never hangs.
+     * Out-of-range indexes and jumps with no scroll element attached resolve
+     * immediately. */
     scrollToIndex(index: number, options?: {
         align?: ScrollAlign;
-    }): void;
+    }): Promise<void>;
+    private resolveSettle;
     private jumpToIndex;
     private releaseSettle;
     private scheduleTick;

@@ -4,9 +4,11 @@ export declare function useVirtualizer({ count, estimateSize, overscan, headerHe
     virtualItems: import("../core").VirtualItem[];
     scrollHeight: number;
     totalSize: number;
+    scrollOffset: number;
+    viewportSize: number;
     scrollToIndex: (index: number, options?: {
         align?: ScrollAlign;
-    }) => void;
+    }) => Promise<void>;
     scrollRef: (element: HTMLElement | null) => void;
     getMeasureRef: (index: number) => (el: HTMLElement | null) => void;
 };

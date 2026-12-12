@@ -43,7 +43,8 @@ const { virtualItems, totalSize, scrollRef, getMeasureRef, scrollToIndex } = use
 - `totalSize: number` — total size along the axis (height for vertical, width for horizontal); put it on the inner spacer `div` (`height` or `width`). `scrollHeight` is a legacy alias of `totalSize`.
 - `scrollRef(el)` — callback ref for the scroll container (`overflow: auto`).
 - `getMeasureRef(index)` — returns a callback ref; attach it to each rendered row for measuring.
-- `scrollToIndex(index, { align })` — `align` is `'start'` (default), `'center'`, or `'end'`.
+- `scrollOffset` / `viewportSize` — current scroll position and container size along the axis (physical px, updated per frame). `totalSize - scrollOffset - viewportSize` is the remaining distance to the end — enough for infinite-loading triggers without an own scroll listener.
+- `scrollToIndex(index, { align })` — `align` is `'start'` (default), `'center'`, or `'end'`. Returns a promise resolving when the jump settles, is cancelled by a user scroll, is superseded by a newer jump, or times out; out-of-range indexes resolve immediately.
 
 ## Required DOM structure
 
@@ -75,7 +76,7 @@ const { virtualItems, totalSize, scrollRef, getMeasureRef, scrollToIndex } = use
 2. **Position rows with `transform: translateY(item.start)`,** inside a `position: relative` spacer of `height: scrollHeight`. Do not use `top` with `absolute` + margins.
 3. **Call `getMeasureRef(index)` per row index** (it returns a stable callback per index). Attaching one ref to every row corrupts measurements.
 4. **Pass a realistic `estimateSize`** (average row height). It is only a starting guess until real measurements arrive; underestimates overlap, overestimates leave temporary gaps.
-5. **`scrollToIndex` is not synchronous.** For far-away targets the hook jumps to the estimated position, measures rows around the target, and corrects over the following frames. A user scroll during that settle cancels it and hands control back. Do not assert on `scrollTop` in the same tick. An index outside `[0, count)` is a silent no-op.
+5. **`scrollToIndex` is not synchronous.** For far-away targets the hook jumps to the estimated position, measures rows around the target, and corrects over the following frames. A user scroll during that settle cancels it and hands control back. Do not assert on `scrollTop` in the same tick — `await` the returned promise instead. An index outside `[0, count)` is a silent no-op.
 6. **Axis symmetry.** `axis: 'horizontal'` virtualizes columns: sizes are measured from element widths (`inlineSize`), scrolling uses `scrollLeft`, the spacer takes `width: totalSize`, and columns are positioned with `transform: translateX(item.start)`. Never set a fixed `width` on columns. `headerHeight` applies to the vertical axis only — there are no sticky (left) columns; for a 2D grid use two hook instances (one per axis) and render the cross product. Treat the axis as fixed per mount: switching it at runtime resets all measurements (heights are not widths) and re-attaches every row ref; a dev-only `console.warn` fires if `headerHeight` is set on the horizontal axis.
 7. **`headerHeight` shifts the visible window** below a `position: sticky` header; item `start` values stay absolute relative to the content top either way.
 

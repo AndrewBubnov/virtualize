@@ -324,6 +324,111 @@ describe('useVirtualizer', () => {
 		expect(result.current.virtualItems.map(v => v.index)).not.toContain(50);
 	});
 
+	it('exposes scrollOffset and viewportSize', async () => {
+		const { result, el } = setup(COUNT, { clientHeight: 200 });
+
+		expect(result.current.scrollOffset).toBe(0);
+		expect(result.current.viewportSize).toBe(200);
+
+		await act(async () => {
+			el.scrollTop = 400;
+			el.dispatchEvent(new Event('scroll'));
+			await new Promise(res => setTimeout(res, 20));
+		});
+
+		expect(result.current.scrollOffset).toBe(400);
+		expect(result.current.viewportSize).toBe(200);
+	});
+
+	it('scrollToIndex promise resolves after settling', async () => {
+		const { result, el } = setup(COUNT, { clientHeight: 200 });
+
+		let settled = false;
+		act(() => {
+			result.current.scrollToIndex(50).then(() => {
+				settled = true;
+			});
+		});
+		expect(settled).toBe(false);
+
+		await act(async () => {
+			await new Promise(res => setTimeout(res, 300)); // Let the rAF settle chain flush.
+		});
+
+		expect(settled).toBe(true);
+		expect(el.scrollTop).toBe(50 * ROW_HEIGHT);
+	});
+
+	it('scrollToIndex promise resolves when a user scroll cancels the jump', async () => {
+		const { result, el } = setup(COUNT, { clientHeight: 200 });
+
+		let settled = false;
+		act(() => {
+			result.current.scrollToIndex(50).then(() => {
+				settled = true;
+			});
+		});
+
+		act(() => {
+			el.dispatchEvent(new Event('scroll'));
+		});
+		el.scrollTop = 0;
+		act(() => {
+			el.dispatchEvent(new Event('scroll'));
+		});
+
+		await act(async () => {
+			await new Promise(res => setTimeout(res, 300));
+		});
+
+		expect(settled).toBe(true);
+		expect(el.scrollTop).toBe(0);
+	});
+
+	it('a newer scrollToIndex resolves the superseded promise', async () => {
+		const { result } = setup(COUNT, { clientHeight: 200 });
+
+		let firstSettled = false;
+		let secondSettled = false;
+		act(() => {
+			result.current.scrollToIndex(50).then(() => {
+				firstSettled = true;
+			});
+		});
+		act(() => {
+			result.current.scrollToIndex(60).then(() => {
+				secondSettled = true;
+			});
+		});
+
+		await act(async () => {
+			await Promise.resolve();
+		});
+		expect(firstSettled).toBe(true);
+
+		await act(async () => {
+			await new Promise(res => setTimeout(res, 300));
+		});
+		expect(secondSettled).toBe(true);
+	});
+
+	it('scrollToIndex out of range resolves immediately without scrolling', async () => {
+		const { result, el } = setup(COUNT, { clientHeight: 200 });
+
+		let settled = false;
+		act(() => {
+			result.current.scrollToIndex(999).then(() => {
+				settled = true;
+			});
+		});
+
+		await act(async () => {
+			await Promise.resolve();
+		});
+		expect(settled).toBe(true);
+		expect(el.scrollTop).toBe(0);
+	});
+
 	it('returns stable ref callbacks per index', () => {
 		const { result } = setup(10);
 
@@ -711,6 +816,8 @@ describe('useVirtualizer horizontal axis', () => {
 		// Window starts at index 10 (400 / 40), no overscan.
 		expect(result.current.virtualItems[0].index).toBe(10);
 		expect(result.current.virtualItems[0].start).toBe(400);
+		expect(result.current.scrollOffset).toBe(400);
+		expect(result.current.viewportSize).toBe(VIEWPORT);
 	});
 
 	it('scrollToIndex writes to scrollLeft', () => {

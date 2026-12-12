@@ -85,6 +85,8 @@ export function useVirtualizer({
 		virtualItems: snapshot.virtualItems,
 		scrollHeight: snapshot.scrollHeight,
 		totalSize: snapshot.totalSize,
+		scrollOffset: snapshot.scrollOffset,
+		viewportSize: snapshot.viewportSize,
 		scrollToIndex,
 		scrollRef,
 		getMeasureRef,

@@ -70,11 +70,14 @@ describe('VirtualizerEngine (headless)', () => {
 		expect(treeOf(engine).total()).toBe(200);
 	});
 
-	it('scrollToIndex is a silent no-op out of range and headless', () => {
+	it('scrollToIndex is a silent no-op out of range and headless', async () => {
 		const engine = new VirtualizerEngine({ count: 5, estimateSize: () => 20 });
 		expect(() => engine.scrollToIndex(99)).not.toThrow();
 		expect(() => engine.scrollToIndex(-1)).not.toThrow();
-		// No element attached: nothing to scroll, no throw.
-		expect(() => engine.scrollToIndex(2)).not.toThrow();
+		// No element attached: nothing to scroll, no throw, promise resolves.
+		await expect(engine.scrollToIndex(2)).resolves.toBeUndefined();
+		await expect(engine.scrollToIndex(99)).resolves.toBeUndefined();
+		// Headless snapshot reports zeroed scroll fields.
+		expect(engine.getSnapshot()).toMatchObject({ scrollOffset: 0, viewportSize: 0, totalSize: 0 });
 	});
 });
