@@ -23,7 +23,7 @@ One hook, `useVirtualizer`, for vertical and horizontal virtualized lists and ta
 npm i clear-virtualizer
 ```
 
-React >= 16.8 is the only peer dependency. ESM and CJS builds ship in `lib/`.
+React 18 or 19 (`^18.0.0 || ^19.0.0`) is the only peer dependency — the hook uses `useSyncExternalStore`, unavailable before React 18. ESM and CJS builds ship in `lib/`.
 
 ## API
 
@@ -93,8 +93,8 @@ On the server the hook renders an empty container (`virtualItems: []`, `scrollHe
 ## Limitations
 
 - `headerHeight` is vertical-only; no sticky (left) columns; 2D grids need two hook instances (one per axis).
-- Right-to-left containers are not supported: the hook assumes non-negative scroll offsets.
-- The internal offset tree keeps one `float64` per row (~8 MB per million rows).
+- Right-to-left containers work on the vertical axis (`scrollTop` is direction-independent) but not the horizontal one: the hook assumes non-negative `scrollLeft`, which Chrome violates in RTL.
+- The internal offset tree keeps two `float64` per row — leaf sizes plus the Fenwick index (~16 MB per million rows).
 - Totals above 15,000,000 px are scaled down internally; positions stay consistent, but the mapping scroll position ↔ row is approximate in that regime.
 - React-only adapter. A framework-free engine ships as `clear-virtualizer/core` (`VirtualizerEngine`: measurement tree, scroll/ResizeObserver listeners, settle loop) — adapters for other frameworks do not exist yet; do not promise them.
 
@@ -104,7 +104,7 @@ On the server the hook renders an empty container (`virtualItems: []`, `scrollHe
 - **The value is dynamic measurement.** Rows with a genuinely fixed height are fine to virtualize, but if you never have variable content, any virtualizer (or plain paging) is simpler.
 - **One hook instance per axis.** There is no built-in 2D mode: for a grid virtualizing both directions, use two instances (one per axis) and render the cross product of their `virtualItems`.
 - **The hook owns its scroll container.** Attach `scrollRef` to the actual scrolling element; do not forward scroll events from a different element.
-- **RTL containers are not supported** (the hook assumes non-negative scroll offsets). For right-to-left layouts, mirror the columns yourself or flip the container with a wrapper.
+- **RTL on the horizontal axis is not supported** (non-negative `scrollLeft` assumed); vertical lists in RTL containers work as-is. For RTL columns, mirror the columns yourself or flip the container with a wrapper.
 
 ## Reference files by task
 

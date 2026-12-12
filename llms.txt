@@ -1,6 +1,6 @@
 # clear-virtualizer
 
-> A lightweight React hook (`useVirtualizer`) for vertical and horizontal virtualized lists and tables with dynamic row heights, measured automatically via `ResizeObserver`. No manual measuring, no fixed row heights; works for an unlimited number of rows. ESM + CJS, React >= 16.8, no runtime dependencies.
+> A lightweight React hook (`useVirtualizer`) for vertical and horizontal virtualized lists and tables with dynamic row heights, measured automatically via `ResizeObserver`. No manual measuring, no fixed row heights; works for an unlimited number of rows. ESM + CJS, React 18 or 19, no runtime dependencies.
 
 ## Docs
 
@@ -36,7 +36,7 @@ Attach `scrollRef` to the scroll container (`overflow: auto`), put `scrollHeight
 - Dynamic `count`: appending, streaming and filtering are supported — measured heights persist across count changes (kept by index; `estimateSize` is called only for new indices). After a filter/reorder expect one or two frames of stale heights per index; prefer stable item keys over `key={item.index}` when data mutates.
 - `scrollToIndex(index, { align: 'start' | 'center' | 'end' })`: jumps to the estimated position, measures rows around the target, and settles over the following frames; a user scroll cancels the settle. An index outside `[0, count)` is a silent no-op.
 - SSR-safe: server render outputs an empty container (`virtualItems: []`, `scrollHeight: 0`), hydration-safe deterministic HTML.
-- Limitations: `headerHeight` vertical-only, no sticky columns, 2D grids need two hook instances; RTL containers not supported (non-negative scroll offsets assumed); switching `axis` at runtime resets measurements; ~8 bytes per row of internal state (`float64` per row in the offset tree).
+- Limitations: `headerHeight` vertical-only, no sticky columns, 2D grids need two hook instances; RTL works on the vertical axis but not the horizontal one (non-negative `scrollLeft` assumed); switching `axis` at runtime resets measurements; ~16 bytes per row of internal state (`float64` leaf sizes plus the offset tree).
 
 ## Notes for agents
 

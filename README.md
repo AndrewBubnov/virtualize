@@ -327,8 +327,8 @@ Server-side rendering is supported: on the server the hook renders an empty cont
 ## Limitations
 
 -   `headerHeight` works on the vertical axis only — no sticky (left) columns; for 2D grids combine two hook instances (one per axis).
--   Right-to-left containers are not supported: in RTL, `scrollLeft` may be negative in some browsers, while the hook assumes non-negative scroll offsets.
--   The internal offset tree keeps one `float64` per row (~8 MB per million rows).
+-   Right-to-left containers are supported on the vertical axis (`scrollTop` is direction-independent). On the horizontal axis they are not: `scrollLeft` may be negative in some browsers (Chrome), while the hook assumes non-negative scroll offsets.
+-   The internal offset tree keeps two `float64` per row — leaf sizes plus the Fenwick index (~16 MB per million rows).
 
 ## License
 

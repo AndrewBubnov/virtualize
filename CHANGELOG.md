@@ -8,6 +8,12 @@ All notable changes to this project are documented in this file. The format is b
 
 - Headless core: the engine behind the hook is now framework-free and exported as a subpath — `import { VirtualizerEngine } from 'clear-virtualizer/core'`. The engine owns the measurement tree, scroll/`ResizeObserver` listeners, the rAF loops and the `scrollToIndex` settle logic; the React hook is a thin `useSyncExternalStore` adapter over it. `setOptions` is a partial update (omitted fields keep their values). Intended for adapters in other frameworks and direct (vanilla/web components) use. The root entry's public API is unchanged.
 
+### Fixed
+
+- Count changes are now linear instead of `O(count · log count)`: the tree stores leaf sizes, so measured heights carry over by copy and `estimateSize` runs only for newly appearing indices (previously it ran for every index and leaves were re-derived via prefix sums — ~160 ms at 1M rows per count change). Internal state is now two `float64` per row (~16 MB per million rows).
+- Browsers without `entry.borderBoxSize` (Safari < 15.4) now measure rows via `contentRect` instead of silently keeping estimates forever; entries carrying neither field are still ignored without throwing.
+- Peer dependencies corrected to `react`/`react-dom` `^18.0.0 || ^19.0.0`: the hook uses `useSyncExternalStore` (React 18+), so the previously declared `>=16.8.0` range never actually worked on React 16/17.
+
 ## [1.0.0] — 2026-12-05
 
 First stable release. The public contract — `useVirtualizer` options and return values — is frozen: breaking changes now require a 2.0.0. The agent contract remains the package `README.md` plus `lib/index.d.ts` of the installed version.
